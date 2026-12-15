@@ -1,0 +1,39 @@
+:root {
+  font-family: 'DM Sans', 'Segoe UI', sans-serif;
+  color: var(--navy);
+  background: var(--canvas);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-optical-sizing: auto;
+  font-weight: 400;
+  --pink: #F02F87;
+  --pink-soft: #F9B8D7;
+  --pink-bg: #FCEAF3;
+  --sky: #DCEEFF;
+  --sky-accent: #65A9E8;
+  --navy: #172554;
+  --canvas: #FFFCFE;
+  --white: #FFFFFF;
+  --pink-hover: #D91F73;
+  --pink-wash: #FFF6FA;
+  --sky-wash: #F3F9FF;
+  --muted: #65728B;
+  --muted-light: #65728B;
+  --line-pink: #F2D8E6;
+  --line-blue: #D7E7F5;
+  --shadow-soft: rgb(23 37 84 / 9%);
+  --shadow-pink: rgb(240 47 135 / 18%);
+  --overlay: rgb(23 37 84 / 58%);
+  --ink: var(--navy);
+  --paper: var(--white);
+  --font-display: 'Manrope', 'DM Sans', sans-serif;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; min-height: 100vh; }
+button, input { font: inherit; }
+button { color: inherit; }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid var(--sky-accent); outline-offset: 3px; }
+::selection { color: var(--navy); background: var(--pink-soft); }

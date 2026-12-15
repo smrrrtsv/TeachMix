@@ -1,0 +1,17 @@
+.editor-pdf:not(:disabled) { border-color: var(--line-pink); }
+.editor-pdf:not(:disabled):hover { border-color: var(--pink-soft); background: var(--pink-wash); color: var(--pink-hover); }
+.editor-pdf:disabled { opacity: .58; cursor: not-allowed; }
+.pdf-export-backdrop { position: fixed; z-index: 10000; inset: 0; display: grid; place-items: center; padding: 22px; background: rgb(23 37 84 / 32%); backdrop-filter: blur(3px); }
+.pdf-export-dialog { width: min(430px,100%); display: grid; justify-items: center; gap: 10px; padding: 28px clamp(20px,5vw,36px) 25px; border: 1px solid var(--line-pink); border-radius: 20px; background: var(--white); box-shadow: 0 18px 55px rgb(23 37 84 / 18%); color: var(--navy); text-align: center; animation: pdf-dialog-in .22s ease-out both; }
+.pdf-export-icon { width: 48px; height: 48px; display: grid; place-items: center; margin-bottom: 2px; border: 1px solid var(--line-pink); border-radius: 15px; background: linear-gradient(140deg,var(--pink-wash),var(--sky-wash)); color: var(--pink); }
+.pdf-export-icon svg { width: 23px; height: 23px; }
+.pdf-export-dialog .section-kicker { color: var(--sky-accent); }
+.pdf-export-dialog h2 { margin: 0; font: 800 20px var(--font-display); letter-spacing: -.3px; }
+.pdf-export-dialog p { max-width: 330px; margin: 0; color: var(--muted); font-size: 11px; line-height: 1.55; }
+.pdf-export-progress { width: min(270px,100%); height: 6px; overflow: hidden; margin-top: 5px; border-radius: 99px; background: var(--sky); }
+.pdf-export-progress span { width: 38%; height: 100%; display: block; border-radius: inherit; background: linear-gradient(90deg,var(--pink-soft),var(--pink)); animation: pdf-progress 1.35s ease-in-out infinite; }
+.pdf-export-status { min-height: 14px; color: var(--muted); font-size: 9px; }
+.pdf-export-document-title { max-width: 100%; overflow-wrap: anywhere; color: var(--navy); font-size: 11px; }
+@keyframes pdf-progress { 0% { transform: translateX(-110%); } 100% { transform: translateX(275%); } }
+@keyframes pdf-dialog-in { from { opacity: 0; transform: translateY(7px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .pdf-export-dialog { animation: none; }.pdf-export-progress span { width: 100%; animation: none; opacity: .72; } }

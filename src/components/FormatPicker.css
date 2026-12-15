@@ -1,0 +1,11 @@
+.dialog-option.dialog-option-available { width: 100%; display: grid; grid-template-columns: 38px minmax(0,1fr) auto; align-items: center; gap: 12px; background: var(--white); font: inherit; text-align: left; cursor: pointer; transition: background .16s,border-color .16s,transform .16s,box-shadow .16s; }
+.dialog-option.dialog-option-available:hover { transform: translateY(-1px); border-color: var(--pink-soft); background: #FFF8FB; box-shadow: 0 5px 13px var(--shadow-pink); }
+.dialog-option.dialog-option-available:active { transform: translateY(0); }
+.dialog-option.dialog-option-available:focus-visible { outline: 3px solid var(--sky-accent); outline-offset: 2px; border-color: var(--pink-soft); }
+.dialog-option-copy { min-width: 0; display: grid; gap: 3px; }
+.dialog-option.dialog-option-disabled { opacity: .68; background: var(--sky-wash); cursor: default; }
+.dialog-option.dialog-option-disabled:hover { border-color: var(--line-pink); background: var(--sky-wash); }
+.choose-format-button { min-width: 96px; min-height: 36px; box-sizing: border-box; justify-content: center; flex: none; display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; background: var(--pink); color: var(--white); font-size: 11px; font-weight: 800; transition: background .16s,transform .16s,box-shadow .16s; }
+.dialog-option-available:hover .choose-format-button { background: var(--pink-hover); }
+.dialog-option-available:active .choose-format-button { transform: scale(.97); }
+.choose-format-button svg { width: 12px; height: 12px; }
