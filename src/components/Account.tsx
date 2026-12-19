@@ -35,7 +35,7 @@ export function Login() {
   }
 
   return <main className="account-shell"><section className="account-card">
-    <span className="section-kicker">WORKSHEET STUDIO</span>
+    <span className="brand-name">Teach<span>Mix</span></span>
     {pending ? <>
       <h1>Проверьте почту</h1>
       <p>Для нового аккаунта подтвердите адрес по ссылке из письма, затем войдите.</p>
@@ -46,7 +46,7 @@ export function Login() {
         <label>Электронная почта<input name="email" type="email" autoComplete="email" required/></label>
         <label>Пароль<input key={String(signup)} name="password" type="password" autoComplete={signup ? 'new-password' : 'current-password'} minLength={signup ? 6 : undefined} required/></label>
         {message && <p role="alert">{message}</p>}
-        <button className="primary-button" disabled={busy}>{busy ? 'Подождите…' : signup ? 'Зарегистрироваться' : 'Войти'}</button>
+        <button className="primary-button" aria-busy={busy} disabled={busy}>{busy ? 'Подождите…' : signup ? 'Зарегистрироваться' : 'Войти'}</button>
       </form>
       <button className="account-link" disabled={busy} onClick={() => { setSignup(!signup); setMessage('') }}>{signup ? 'Уже есть аккаунт? Войти' : 'Создать аккаунт'}</button>
     </>}
@@ -91,7 +91,7 @@ export function Profile({ user }: { user: User }) {
     {profile ? <form onSubmit={save}>
       <label>Имя<input disabled={busy} value={profile.display_name} maxLength={120} onChange={e => { setProfile({ ...profile, display_name: e.target.value }); setMessage('') }}/></label>
       <label>Предмет<input disabled={busy} value={profile.subject} maxLength={120} onChange={e => { setProfile({ ...profile, subject: e.target.value }); setMessage('') }}/></label>
-      <button className="primary-button" disabled={busy}>Сохранить</button>
+      <button className="primary-button" aria-busy={busy} disabled={busy}>Сохранить</button>
     </form> : !message && <p>Загружаем профиль…</p>}
     <p role="status">{message}</p>
     <button className="account-link" disabled={busy} onClick={logout}>Выйти из аккаунта</button>

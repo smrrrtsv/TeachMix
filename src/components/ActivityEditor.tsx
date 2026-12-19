@@ -376,7 +376,7 @@ export function ActivityEditor({ initial, onPersist, onExit }: Props) {
             </div>
             {doc.type === 'quiz' && (
               <label>
-                <input type="checkbox" checked={doc.allowSkip === true}
+                <input type="checkbox" role="switch" checked={doc.allowSkip === true}
                   onChange={e => change({ ...doc, allowSkip: e.target.checked })} /> Разрешить пропуск вопросов
               </label>
             )}

@@ -166,7 +166,7 @@ export function MaterialsPage({ section, owner, materials, search, onReset, onCr
       <button onClick={reset}>Сбросить</button>
       {!isTemplate && <button disabled={busy || loading} onClick={refresh}>Обновить список</button>}
     </div>
-    {loading && <p role="status">Загружаем библиотеку…</p>}
+    {loading && <p className="loading-state" role="status">Загружаем библиотеку…</p>}
     {failed && !loading && <p role="alert">Не удалось загрузить публикации и избранное. Проверьте подключение и миграцию библиотеки.</p>}
     {error && !pending && !preview && <p role="alert">{error}</p>}
     {notice && <p className="materials-success" role="status">{notice}<button onClick={() => setNotice('')} aria-label="Закрыть"><Icon name="close"/></button></p>}
@@ -231,14 +231,14 @@ export function MaterialsPage({ section, owner, materials, search, onReset, onCr
     {preview && <LibraryPreview doc={preview.doc} busy={busy} error={error}
       onClose={() => { setPreview(undefined); setError('') }}
       onCopy={() => void run(async () => onCopy(await copyPublication(preview.publication)))}/>}
-    {pending && <dialog ref={dialog} className="delete-confirmation-dialog library-dialog"
+    {pending && <dialog ref={dialog} className="delete-confirmation-dialog library-dialog" aria-labelledby="library-action-title"
       onCancel={event => { if (busy) event.preventDefault(); else { setPending(undefined); setError('') } }}>
       <form onSubmit={event => {
         event.preventDefault()
         const title = String(new FormData(event.currentTarget).get('title') ?? '').trim()
         void run(() => confirmAction(pending.doc, pending.action, title))
       }}>
-        <h2>{actions[pending.action]}</h2>
+        <h2 id="library-action-title">{actions[pending.action]}</h2>
         {pending.action === 'rename' ? <input autoFocus aria-label="Название" name="title" required defaultValue={pending.doc.title}/> :
           <p className="delete-material-name">{pending.doc.title || 'Без названия'}</p>}
         <p>{{
@@ -251,7 +251,7 @@ export function MaterialsPage({ section, owner, materials, search, onReset, onCr
         {error && <p role="alert">{error}</p>}
         <div className="delete-confirmation-actions">
           <button className="delete-cancel-button" type="button" disabled={busy} onClick={() => { setPending(undefined); setError('') }}>Отмена</button>
-          <button className="delete-confirm-button" disabled={busy}>{actions[pending.action]}</button>
+          <button className="delete-confirm-button" aria-busy={busy} disabled={busy}>{actions[pending.action]}</button>
         </div>
       </form>
     </dialog>}

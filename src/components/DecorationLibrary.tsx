@@ -1,4 +1,6 @@
-﻿import { useEffect, useRef, useState } from 'react'
+import { navigateTabs } from './tabNavigation'
+import { Modal } from './Modal'
+import { useRef, useState } from 'react'
 import type { DecorationId } from '../materials/types'
 import type { StickerAsset, StickerCategory } from '../materials/stickers'
 import { Icon } from './Icon'
@@ -40,7 +42,6 @@ export function DecorationArt({ id, size = 48 }: { id: DecorationId; size?: numb
 export function DecorationLibrary({ onClose, onAdd, categories, stickers, loading, error, onRetry }: { onClose: () => void; onAdd: (asset: StickerAsset) => void; categories: StickerCategory[]; stickers: StickerAsset[]; loading: boolean; error: string; onRetry: () => void }) {
   const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const closeRef = useRef<HTMLButtonElement>(null)
   const addStarted = useRef(false)
   const activeCategory = categories.find((category) => category.id === activeCategoryId) ?? categories[0]
   const selectedAsset = stickers.find((asset) => asset.id === selectedId) ?? null
@@ -51,20 +52,11 @@ export function DecorationLibrary({ onClose, onAdd, categories, stickers, loadin
     onAdd(selectedAsset)
   }
 
-  useEffect(() => {
-    closeRef.current?.focus()
-    const handleKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose() }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [onClose])
 
-  return <div className="modal-backdrop decoration-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
-    <section className="decoration-dialog" role="dialog" aria-modal="true" aria-labelledby="decoration-dialog-title">
-      <button ref={closeRef} className="dialog-close" onClick={onClose} aria-label="Закрыть библиотеку украшений"><Icon name="close"/></button>
+  return <Modal className="decoration-dialog" titleId="decoration-dialog-title" onClose={onClose} closeLabel="Закрыть библиотеку украшений">
       <header className="decoration-dialog-header"><span className="section-kicker">БИБЛИОТЕКА ЭЛЕМЕНТОВ</span><h2 id="decoration-dialog-title">Выберите украшение</h2><p>Подберите деталь, которая добавит странице индивидуальности.</p></header>
-      <div className="decoration-categories" role="tablist" aria-label="Категории украшений">{categories.map((category) => <button key={category.id} type="button" role="tab" aria-selected={activeCategory?.id === category.id} className={activeCategory?.id === category.id ? 'active' : ''} onClick={() => { setActiveCategoryId(category.id); setSelectedId(null) }}>{category.title_ru}</button>)}</div>
-      <div className="decoration-library-scroll" aria-live="polite">{loading ? <p className="decoration-library-message">Загружаем украшения…</p> : error ? <div className="decoration-library-message decoration-library-error" role="alert"><p>{error}</p><button type="button" className="secondary-button" onClick={onRetry}>Повторить загрузку</button></div> : <div className="decoration-grid">{stickers.filter((asset) => asset.category === activeCategory?.id).map((asset, index) => <button key={asset.id} type="button" className={`decoration-choice decoration-choice-tone-${index % 5}${selectedId === asset.id ? ' selected' : ''}`} onClick={() => setSelectedId(asset.id)} aria-label={`Выбрать: ${asset.title_ru}`} aria-pressed={selectedId === asset.id}><span className="decoration-art-preview"><img src={asset.url} alt={asset.title_ru} loading="lazy"/></span><span className="decoration-choice-label">{asset.title_ru}</span><span className="decoration-choice-check" aria-hidden="true">✓</span></button>)}</div>}</div>
+      <div className="decoration-categories" role="tablist" onKeyDown={navigateTabs} aria-label="Категории украшений">{categories.map((category) => <button key={category.id} type="button" role="tab" aria-controls="decoration-items" tabIndex={activeCategory?.id === category.id ? 0 : -1} aria-selected={activeCategory?.id === category.id} className={activeCategory?.id === category.id ? 'active' : ''} onClick={() => { setActiveCategoryId(category.id); setSelectedId(null) }}>{category.title_ru}</button>)}</div>
+      <div className="decoration-library-scroll" id="decoration-items" role="tabpanel" aria-label={activeCategory?.title_ru} aria-live="polite">{loading ? <p className="decoration-library-message loading-state">Загружаем украшения…</p> : error ? <div className="decoration-library-message decoration-library-error" role="alert"><p>{error}</p><button type="button" className="secondary-button" onClick={onRetry}>Повторить загрузку</button></div> : <div className="decoration-grid">{stickers.filter((asset) => asset.category === activeCategory?.id).map((asset, index) => <button key={asset.id} type="button" className={`decoration-choice decoration-choice-tone-${index % 5}${selectedId === asset.id ? ' selected' : ''}`} onClick={() => setSelectedId(asset.id)} aria-label={`Выбрать: ${asset.title_ru}`} aria-pressed={selectedId === asset.id}><span className="decoration-art-preview"><img src={asset.url} alt={asset.title_ru} loading="lazy"/></span><span className="decoration-choice-label">{asset.title_ru}</span><span className="decoration-choice-check" aria-hidden="true">✓</span></button>)}</div>}</div>
       <footer className="decoration-dialog-footer"><div className="decoration-library-feedback" role="status" aria-live="polite">{selectedAsset ? `Выбрано: ${selectedAsset.title_ru}` : 'Выберите украшение из коллекции'}</div><button type="button" className="decoration-add-button" disabled={!selectedAsset} onClick={addSelected}>Добавить на страницу<Icon name="plus"/></button></footer>
-    </section>
-  </div>
+    </Modal>
 }

@@ -1,3 +1,5 @@
+import { HistoryButton } from './HistoryButton'
+import { navigateTabs } from './tabNavigation'
 import { printWorksheet } from '../pdf/printWorksheet'
 import { FormulaEditor, FormulaText, FormulaView, TextWithFormulas } from './Formula'
 import { useHistory } from './useHistory'
@@ -215,11 +217,11 @@ export function EditorScreen({ initialMaterial, onPersist, onExit }: { initialMa
     >
       <header className="editor-toolbar">
         <button className="editor-back" onClick={() => void exit()} aria-label="Сохранить и выйти"><Icon name="arrow"/></button>
-        <div className="editor-document-title"><span>WORKSHEET STUDIO</span><input aria-label="Название материала" value={material.title} maxLength={100} onChange={(event) => { const title = event.target.value; updateMaterial((current) => ({ ...current, title })) }}/></div>
+        <div className="editor-document-title"><span>TeachMix</span><input aria-label="Название материала" value={material.title} maxLength={100} onChange={(event) => { const title = event.target.value; updateMaterial((current) => ({ ...current, title })) }}/></div>
         <span className={`save-status ${saveState}`} role="status"><i/>{toolbarStatus}</span>
         <div className="editor-toolbar-actions">
-          <button type="button" className="editor-secondary history-button" title="Отменить действие (Ctrl/⌘ + Z)" aria-label="Отменить действие" disabled={!history.canUndo} onClick={() => navigateHistory(false)}><Icon name="arrow" style={{ transform: 'rotate(180deg)' }}/></button>
-          <button type="button" className="editor-secondary history-button" title="Повторить действие (Ctrl/⌘ + Shift + Z, Ctrl + Y)" aria-label="Повторить действие" disabled={!history.canRedo} onClick={() => navigateHistory(true)}><Icon name="arrow"/></button>
+          <HistoryButton disabled={!history.canUndo} onClick={() => navigateHistory(false)}/>
+          <HistoryButton redo disabled={!history.canRedo} onClick={() => navigateHistory(true)}/>
           <button className="editor-secondary" onClick={() => setPreview((value) => !value)}><Icon name="grid"/>{preview ? 'К редактору' : 'Просмотр'}</button><button className="editor-secondary editor-pdf" type="button" onClick={() => void exportPdf()} disabled={pdfStatus === 'preparing' || printablePages.length === 0 || unresolvedStickers} title={printablePages.length === 0 ? 'Сначала добавьте содержимое на страницу' : unresolvedStickers ? (isLoadingStickerCatalog ? 'Загружается каталог стикеров' : 'Не все стикеры удалось загрузить') : 'В окне печати выберите «Сохранить как PDF» или принтер'}><Icon name="files"/>{pdfStatus === 'preparing' ? 'Подготовка…' : 'Экспорт PDF'}</button><button className="editor-save" onClick={() => void save(material)} disabled={saveState === 'saving'}><Icon name="files"/>Сохранить</button><button className="editor-exit" onClick={() => void exit()}>Выйти</button></div>
       </header>
       {saveMessage && <div className="editor-error" role="alert">{saveMessage}</div>}
@@ -236,8 +238,8 @@ export function EditorScreen({ initialMaterial, onPersist, onExit }: { initialMa
           </aside>
 
           <main className="editor-workspace">
-            <div className="canvas-toolbar"><div><span className="section-kicker">РАБОЧАЯ ОБЛАСТЬ</span><strong>{material.subject || 'Без предмета'}{material.topic ? ` · ${material.topic}` : ''}</strong></div><div className="page-switcher" role="tablist" aria-label="Страницы рабочего листа">{material.pages.map((page, index) => <button key={page.id} role="tab" aria-selected={page.id === activePageId} className={page.id === pageId ? 'selected' : ''} onClick={() => { setActivePageId(page.id); setSelectedBlockId(null) }}>Стр. {index + 1}</button>)}<button className="add-page-button" onClick={addPage} aria-label="Добавить страницу"><Icon name="plus"/></button></div></div>
-            <div className="paper-stage">
+            <div className="canvas-toolbar"><div><span className="section-kicker">РАБОЧАЯ ОБЛАСТЬ</span><strong>{material.subject || 'Без предмета'}{material.topic ? ` · ${material.topic}` : ''}</strong></div><div className="page-switcher"><div role="tablist" onKeyDown={navigateTabs} aria-label="Страницы рабочего листа">{material.pages.map((page, index) => <button key={page.id} role="tab" aria-controls="worksheet-stage" tabIndex={page.id === pageId ? 0 : -1} aria-selected={page.id === pageId} className={page.id === pageId ? 'selected' : ''} onClick={() => { setActivePageId(page.id); setSelectedBlockId(null) }}>Стр. {index + 1}</button>)}</div><button className="add-page-button" onClick={addPage} aria-label="Добавить страницу"><Icon name="plus"/></button></div></div>
+            <div className="paper-stage" role="tabpanel" id="worksheet-stage" aria-label="Текущая страница">
               <Paper material={material} pageNumber={material.pages.indexOf(activePage) + 1} style={worksheetStyle} onClear={() => setSelectedBlockId(null)}
                 decorations={renderBlocks(true)}>
                 {activePage?.blocks.length ? renderBlocks(false) : <div className="paper-empty"><div className="paper-empty-icon"><Icon name="plus"/></div><h2>Ваш лист начинается здесь</h2><p>Добавьте заголовок или задание из каталога, чтобы собрать материал.</p><span>Формат A4 · {material.page.orientation === 'portrait' ? 'книжная ориентация' : 'альбомная ориентация'}</span></div>}
@@ -271,7 +273,7 @@ function PdfExportLoadingOverlay({ title, status }: { title: string; status: str
   return <div className="pdf-export-backdrop">
     <section className="pdf-export-dialog" role="dialog" aria-modal="true" aria-labelledby="pdf-export-title" aria-describedby="pdf-export-description" aria-busy="true">
       <span className="pdf-export-icon"><Icon name="pdf"/></span>
-      <span className="section-kicker">PDF · WORKSHEET STUDIO</span>
+      <span className="section-kicker">PDF · TeachMix</span>
       <h2 id="pdf-export-title">Подготавливаем ваш рабочий лист</h2>
       <p id="pdf-export-description">В окне печати выберите «Сохранить как PDF» или принтер.</p>
       <div className="pdf-export-progress" role="progressbar" aria-label="Идёт подготовка PDF"><span/></div>

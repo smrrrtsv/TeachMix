@@ -39,33 +39,6 @@
   margin-right: auto;
   font-size: 18px;
 }
-.activity button,
-.activity a {
-  font: 600 14px var(--font-display);
-  padding: 9px 14px;
-  background: var(--sky-wash);
-  color: var(--navy);
-  border: 1px solid var(--line-blue);
-  border-radius: 11px;
-  cursor: pointer;
-  text-decoration: none;
-}
-.activity button:enabled:hover,
-.activity a:hover {
-  background: var(--sky);
-}
-.activity button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.activity button.accent {
-  background: var(--pink);
-  color: white;
-  border-color: transparent;
-}
-.activity button.accent:enabled:hover {
-  background: var(--pink-hover);
-}
 .activity label {
   display: block;
   flex: 1;
@@ -75,17 +48,8 @@
 }
 .activity :is(textarea, input:not([type='checkbox'], [type='radio']), select) {
   display: block;
-  font-weight: 400;
-  line-height: 1.5;
-  font-family: inherit;
-  font-size: 16px;
-  color: inherit;
   width: 100%;
   margin: 6px 0;
-  padding: 10px 12px;
-  border: 1px solid #cdddf4;
-  border-radius: 10px;
-  background: white;
   resize: vertical;
 }
 .activity textarea {
@@ -118,9 +82,6 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
 }
-.activity [role='alert'] {
-  color: #a11654;
-}
 .activity progress {
   width: 100%;
   accent-color: var(--pink);
@@ -136,6 +97,11 @@
   font-size: 17px;
 }
 .activity .flip {
+  font: inherit;
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  cursor: pointer;
   width: 100%;
   min-height: 320px;
   display: grid;

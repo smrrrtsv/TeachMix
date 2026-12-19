@@ -15,9 +15,8 @@ const items: { id: Section; label: string; icon: IconName }[] = [
 export function Sidebar({ activeSection, onNavigate }: { activeSection: Section; onNavigate: (section: Section) => void }) {
   return (
     <aside className="sidebar">
-      <a className="brand" href="#home" onClick={(event) => { event.preventDefault(); onNavigate('home') }} aria-label="Worksheet Studio — главная">
-        <span className="brand-mark"><Icon name="book" /></span>
-        <span className="brand-name">worksheet<span>studio</span></span>
+      <a className="brand" href="#home" onClick={(event) => { event.preventDefault(); onNavigate('home') }} aria-label="TeachMix — главная">
+        <span className="brand-name">Teach<span>Mix</span></span>
       </a>
       <p className="nav-caption">РАБОЧЕЕ ПРОСТРАНСТВО</p>
       <nav className="side-nav" aria-label="Основная навигация">
@@ -31,7 +30,7 @@ export function Sidebar({ activeSection, onNavigate }: { activeSection: Section;
         <div className="sidebar-note-icon"><Icon name="sparkle" /></div>
         <p className="sidebar-note-title">Место для ваших идей</p>
         <p className="sidebar-note-text">Создавайте материалы, которые вдохновляют учиться.</p>
-        <span className="sidebar-version">Worksheet Studio <span>·</span> ранний доступ</span>
+        <span className="sidebar-version">TeachMix <span>·</span> ранний доступ</span>
       </div>
     </aside>
   )

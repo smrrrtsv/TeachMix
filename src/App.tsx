@@ -16,6 +16,7 @@ import { Login, Profile } from './components/Account'
 import * as cloud from './materials/cloud'
 import type { Material } from './materials/activity'
 import './App.css'
+import './components/Controls.css'
 
 const sections = {
   import: { title: 'Импорт PDF', description: 'Импорт и преобразование PDF пока в разработке. Ваши файлы пока не загружаются.' },
@@ -33,7 +34,7 @@ function App() {
   if (!supabase) return <main className="account-shell">Проверьте URL и публичный ключ Supabase в .env.local и перезапустите приложение.</main>
   const token = new URLSearchParams(location.search).get('activity')
   if (token !== null) return <Student token={token}/>
-  if (user === undefined) return <main className="account-shell" role="status">Проверяем вход…</main>
+  if (user === undefined) return <main className="account-shell" role="status"><span className="loading-state">Проверяем вход…</span></main>
   return user ? <Workspace key={user.id} user={user}/> : <Login/>
 }
 
@@ -157,7 +158,7 @@ function Workspace({ user }: { user: User }) {
       <Sidebar activeSection={activeSection} onNavigate={navigate}/>
       <div className="app-main">
         <AppHeader section={activeSection} search={search} onSearchChange={setSearch}/>
-        {activeSection === 'profile' ? <Profile user={user}/> : loading ? <p className="cloud-note" role="status">Загружаем материалы…</p> : <>
+        {activeSection === 'profile' ? <Profile user={user}/> : loading ? <p className="cloud-note loading-state" role="status">Загружаем материалы…</p> : <>
         {storageError && <div className="cloud-note" role="alert">{storageError} <button onClick={() => { setLoading(true); setRetry(value => value + 1) }}>Повторить</button></div>}
         {local.length > 0 && <div className="cloud-note">В этом браузере есть локальные листы ({local.length}). Импортировать их в аккаунт {user.email}?
           <button onClick={importDocuments}>Импортировать</button><button onClick={() => setLocal([])}>Позже</button>

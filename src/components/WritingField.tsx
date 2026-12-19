@@ -43,7 +43,7 @@ export function WritingSettings({ block, set }: {
 }) {
   const grid = block.kind === 'grid-field'
   return <>
-    <label><input type="checkbox" checked={!!block.hideTitle}
+    <label><input type="checkbox" role="switch" checked={!!block.hideTitle}
       onChange={e => set({ hideTitle: e.target.checked })} /> Скрыть заголовок</label>
     <label className="field-label">Количество строк
       <SizeInput min={1} max={200} value={block.rows ?? 8} change={rows => set({ rows })} />

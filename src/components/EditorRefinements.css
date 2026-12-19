@@ -47,15 +47,14 @@
 .decoration-color-options button.selected { box-shadow: 0 0 0 2px var(--navy); }
 .remove-decoration-button { justify-self: start; }
 
-.decoration-backdrop { z-index: 20; }
-.decoration-dialog { width: min(860px,100%); max-height: min(820px,calc(100dvh - 36px)); display: grid; grid-template-rows: auto auto minmax(0,1fr) auto; gap: 16px; overflow: hidden; padding: 27px 28px 18px; border: 1px solid var(--line-pink); border-radius: 20px; background: var(--white); box-shadow: 0 24px 70px var(--overlay); }
+.decoration-dialog { width: min(860px,100%); max-height: min(820px,calc(100dvh - 36px)); display: grid; grid-template-rows: auto auto minmax(0,1fr) auto; gap: 16px; overflow: hidden; padding: 27px 28px 18px; background: var(--surface); }
 .decoration-dialog-header { padding-right: 42px; }
 .decoration-dialog-header h2 { margin: 5px 0 4px; color: var(--navy); font: 800 24px var(--font-display); letter-spacing: -.5px; }
 .decoration-dialog-header p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .decoration-categories { display: flex; gap: 7px; overflow-x: auto; padding: 2px 2px 5px; scrollbar-width: thin; }
 .decoration-categories button { flex: 0 0 auto; min-height: 34px; padding: 7px 12px; border: 1px solid var(--line-blue); border-radius: 999px; background: var(--white); color: var(--navy); font-size: 11px; font-weight: 700; cursor: pointer; transition: color .16s,background .16s,border-color .16s,transform .16s; }
 .decoration-categories button:hover:not(.active) { border-color: var(--pink-soft); background: var(--pink-wash); }
-.decoration-categories button.active { border-color: var(--pink); background: var(--pink); color: var(--white); box-shadow: 0 4px 10px var(--shadow-pink); }
+
 .decoration-categories button:focus-visible,.decoration-choice:focus-visible,.decoration-add-button:focus-visible { outline: 3px solid var(--sky-accent); outline-offset: 2px; }
 .decoration-library-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 1px 3px 4px 1px; }
 .decoration-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
@@ -74,10 +73,8 @@
 .decoration-choice.selected .decoration-choice-check { opacity: 1; transform: scale(1); }
 .decoration-dialog-footer { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding-top: 13px; border-top: 1px solid var(--line-pink); }
 .decoration-library-feedback { min-width: 0; color: var(--muted); font-size: 11px; }
-.decoration-add-button { min-height: 39px; display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 8px; padding: 9px 14px; border: 0; border-radius: 9px; background: var(--pink); color: var(--white); font-size: 11px; font-weight: 800; cursor: pointer; transition: background .16s,transform .16s,box-shadow .16s; }
-.decoration-add-button:hover:not(:disabled) { background: var(--pink-hover); box-shadow: 0 5px 13px var(--shadow-pink); transform: translateY(-1px); }
-.decoration-add-button:active:not(:disabled) { transform: translateY(0); }
-.decoration-add-button:disabled { background: #E5E7EB; color: #7A8495; cursor: not-allowed; }
+.decoration-add-button { flex: none; }
+
 .decoration-add-button svg { width: 15px; height: 15px; }
 @media (max-width: 760px) {
   .decoration-dialog { width: min(620px,100%); padding: 23px 20px 15px; }
@@ -106,10 +103,8 @@
 .canvas-sticker-art img { width: 100%; height: 100%; object-fit: contain; }
 .canvas-sticker-missing { padding: 5px; color: var(--muted); font-size: 8px; text-align: center; }
 .decoration-current .decoration-sticker-preview { width: 58px; height: 58px; object-fit: contain; }
-.editor-success { display: flex; align-items: center; gap: 10px; margin: 8px 16px; padding: 9px 12px; border: 1px solid #CBEADB; border-radius: 9px; background: #EFFAF4; color: #28664F; font-size: 11px; }
-.editor-success button { width: 24px; height: 24px; display: grid; place-items: center; margin-left: auto; border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
-.editor-success button:hover { background: #DDF3E8; }
-.editor-success svg { width: 14px; height: 14px; }
+.editor-success { margin: 8px 16px; }
+
 @media (max-width: 560px) {
   .matching-columns { column-gap: 18px; }
   .matching-card { grid-template-columns: 22px minmax(0,1fr); gap: 6px; padding: 7px 6px; font-size: 9px; }

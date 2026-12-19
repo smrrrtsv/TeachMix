@@ -41,7 +41,7 @@ export function HomePage({ search, materials, onCreate, onFormat, onTemplates, o
           <button className="template-link" onClick={onTemplates}>Открыть шаблоны <Icon name="arrow"/></button><span className="template-badge"><Icon name="sparkle"/> 8 шаблонов</span>
         </section>
       </div>
-      <footer className="page-footer"><span><Icon name="leaf"/> Создано для тех, кто вдохновляет</span><span>Worksheet Studio <i>·</i> ранний доступ</span></footer>
+      <footer className="page-footer"><span><Icon name="leaf"/> Создано для тех, кто вдохновляет</span><span>TeachMix <i>·</i> ранний доступ</span></footer>
     </main>
   )
 }

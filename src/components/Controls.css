@@ -1,0 +1,269 @@
+/* Existing screen classes select variants. Keep page layout in the screen styles. */
+.primary-button, .secondary-button, .delete-confirm-button, .delete-cancel-button,
+.theme-warning-confirm, .theme-warning-cancel,
+.editor-save, .editor-secondary, .editor-exit, .decoration-add-button,
+.library-actions button, .library-filters button, .activity button:where(:not(.flip)), .activity a {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-md);
+  padding: 7px var(--space-3);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  font: var(--type-button);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--duration-fast), border-color var(--duration-fast), color var(--duration-fast);
+}
+.editor-toolbar-actions button, .library-actions button, .theme-warning-confirm, .theme-warning-cancel {
+  min-height: var(--control-sm);
+  padding: 6px var(--space-2);
+  font-size: 12px;
+  gap: var(--space-1);
+}
+.secondary-button, .activity button:where(:not(.flip)), .activity a {
+  background: var(--sky-wash);
+}
+:is(.secondary-button, .delete-cancel-button, .editor-secondary, .theme-warning-cancel):enabled:hover,
+.library-actions button:enabled:hover, .library-filters button:enabled:hover,
+.activity button:where(:not(.flip, [aria-pressed=true])):enabled:hover, .activity a:hover {
+  background: var(--sky);
+  border-color: var(--sky-accent);
+  color: var(--navy);
+}
+.primary-button, .delete-confirm-button, .editor-save, .decoration-add-button, .theme-warning-confirm,
+.activity button.accent {
+  background: var(--pink);
+  color: var(--white);
+  border-color: transparent;
+}
+:is(.primary-button, .delete-confirm-button, .editor-save, .decoration-add-button, .theme-warning-confirm):enabled:hover,
+.activity button.accent:enabled:hover {
+  background: var(--pink-hover);
+  color: var(--white);
+  border-color: transparent;
+}
+.text-button, .template-link, .editor-exit, .account-link, .cloud-note button {
+  background: transparent;
+  border: 0;
+  color: var(--pink-hover);
+  font: var(--type-button);
+  font-size: 12px;
+  cursor: pointer;
+}
+:is(.text-button, .template-link, .editor-exit, .account-link, .cloud-note button):enabled:hover {
+  color: var(--navy);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+:is(.primary-button, .secondary-button, .delete-confirm-button, .delete-cancel-button,
+    .library-actions button, .library-filters button, .editor-toolbar-actions button,
+    .activity button, .decoration-add-button):enabled:active {
+  box-shadow: inset 0 0 0 2px var(--shadow-soft);
+  transform: translateY(1px);
+}
+:is(.app-shell, .account-shell, .editor-toolbar, .editor-inspector, .activity, dialog)
+  :is(button, input, select, textarea):disabled {
+  opacity: var(--disabled-opacity);
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+
+/* Deliberately exclude document, formula, file, swatch and slider inputs. */
+.account-card input, .library-dialog input, .library-filters select,
+.field-label :is(input:not([type=color], [type=range], [type=file]), textarea, select),
+.choice-editor > input:not([type=checkbox], [type=radio]),
+.activity :is(textarea, select, input:not([type=checkbox], [type=radio], [type=file])) {
+  min-width: 0;
+  min-height: var(--control-md);
+  padding: 7px 10px;
+  background: var(--surface);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--ink);
+  font: var(--type-field);
+  transition: border-color var(--duration-fast), box-shadow var(--duration-fast);
+}
+.editor-inspector .field-label :is(input, select, textarea), .library-filters select {
+  font-size: 13px;
+}
+.field-label, .inspector-content .field-label, .editor-catalog .catalog-item,
+.theme-settings .theme-preset, .field-label small, .choice-settings > small {
+  font-size: 12px;
+  line-height: 1.4;
+}
+:is(.account-card, .field-label, .library, .activity, .choice-editor)
+  :is(input, select, textarea):enabled:hover { border-color: var(--sky-accent); }
+:is(.account-card, .field-label, .library, .activity, .choice-editor)
+  :is(input, select, textarea):focus-visible {
+  border-color: var(--focus);
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+:is(.editor-inspector, .activity) input:is([type=checkbox], [type=radio]) {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  vertical-align: middle;
+  accent-color: var(--pink-hover);
+  cursor: pointer;
+}
+.activity .choice:has(input:checked) { background: var(--surface-active); }
+.activity .choice:focus-within { outline: 2px solid var(--focus); }
+@media (forced-colors: none) {
+  :is(.editor-inspector, .activity) input[type=checkbox][role=switch] {
+    appearance: none;
+    width: 36px;
+    height: 20px;
+    padding: 3px;
+    margin: 0 6px 0 0;
+    border: 0;
+    border-radius: 12px;
+    background: var(--muted);
+  }
+  input[role=switch]::before {
+    content: '';
+    display: block;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--white);
+    transition: transform var(--duration-normal) var(--ease-ui);
+  }
+  :is(.editor-inspector, .activity) input[role=switch]:checked { background: var(--pink-hover); }
+  input[role=switch]:checked::before { transform: translateX(16px); }
+}
+
+.history-control { position: relative; display: inline-flex; }
+.history-control [role=tooltip] {
+  position: absolute;
+  z-index: var(--layer-menu);
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 240px;
+  padding: var(--space-2) var(--space-3);
+  color: var(--white);
+  background: var(--navy);
+  font: var(--type-caption);
+  border-radius: var(--radius-sm);
+  visibility: hidden;
+}
+.history-control:is(:hover, :focus-within) [role=tooltip] { visibility: visible; }
+
+.page-switcher, .decoration-categories { padding-block: 4px; }
+:is(.page-switcher, .decoration-categories) button[role=tab], .orientation-option {
+  min-height: var(--control-sm);
+  border-radius: var(--radius-md);
+  padding: 6px 10px;
+  font: var(--type-caption);
+  font-weight: 600;
+}
+button[role=tab]:hover, .orientation-option:hover { background: var(--surface-hover); }
+:is(.page-switcher, .decoration-categories) button[aria-selected=true],
+.orientation-option[aria-pressed=true] {
+  background: var(--surface-active);
+  color: var(--ink);
+  border-color: var(--pink);
+  box-shadow: none;
+}
+button[role=tab]:focus-visible { outline-offset: -3px; }
+
+.activity .act-bar p[role=status], .account-card p[role=status]:not(:empty) {
+  background: var(--sky-wash);
+  color: var(--ink);
+  font: var(--type-caption);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+}
+.activity .trainer-columns button { justify-content: flex-start; }
+.activity .panel, .activity .act-bar, .format-card, .recent-section,
+.templates-card, .library .material-card, .account-card {
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: none;
+}
+.format-card:hover, .library .material-card:focus-within, .library .material-card:hover {
+  border-color: var(--pink-soft);
+  box-shadow: var(--shadow-card);
+}
+.empty-state, .materials-empty {
+  border: var(--border-width) dashed var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-hover);
+}
+.materials-empty h2, .empty-state h3 { font: var(--type-card); }
+.empty-state p { font: var(--type-caption); }
+
+dialog:is(.format-dialog, .wizard-dialog, .decoration-dialog, .library-dialog, .library-preview) {
+  position: fixed;
+  margin: auto;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 32px);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  color: var(--ink);
+}
+dialog::backdrop { background: var(--overlay); }
+.library-dialog form > p { font: var(--type-body); }
+dialog .dialog-close { z-index: 1; }
+.format-dialog h2, .wizard-heading h2, .library-dialog h2, .decoration-dialog-header h2 {
+  font: var(--type-section);
+}
+.format-dialog > p, .dialog-option-copy small, .wizard-heading p { font: var(--type-caption); }
+
+.materials-success, .editor-success, .form-error, .editor-error, .cloud-note,
+.library [role=alert], .activity [role=alert], .account-card [role=alert] {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  font: var(--type-caption);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.materials-success, .editor-success {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  background: var(--success-bg);
+  color: var(--success);
+}
+:is(.materials-success, .editor-success) button {
+  display: grid;
+  place-items: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  margin-left: auto;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+:is(.materials-success, .editor-success) button:hover { background: var(--shadow-soft); }
+:is(.materials-success, .editor-success) svg { width: 14px; height: 14px; }
+.form-error, .editor-error, .cloud-note[role=alert], .library [role=alert],
+.activity [role=alert], .account-card [role=alert] {
+  background: var(--error-bg);
+  color: var(--error);
+}
+.loading-state::before, button[aria-busy=true]::before {
+  content: '';
+  display: inline-block;
+  vertical-align: middle;
+  width: 12px;
+  height: 12px;
+  margin-right: var(--space-1);
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .loading-state::before, button[aria-busy=true]::before { animation: control-spin .8s linear infinite; }
+}
+@keyframes control-spin { to { transform: rotate(360deg); } }

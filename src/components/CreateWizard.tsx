@@ -1,3 +1,4 @@
+import { Modal } from './Modal'
 import { useState } from 'react'
 import { Icon } from './Icon'
 import { createId, type PageOrientation, type WorksheetMaterial } from '../materials/types'
@@ -21,11 +22,8 @@ export function CreateWizard({ onCancel, onCreate, error }: { onCancel: () => vo
     }
     try { await onCreate(material) } finally { setIsSubmitting(false) }
   }
-
   return (
-    <div className="modal-backdrop wizard-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onCancel() }}>
-      <section className="wizard-dialog" role="dialog" aria-modal="true" aria-labelledby="wizard-title">
-        <button className="dialog-close" onClick={onCancel} aria-label="Закрыть мастер создания"><Icon name="close"/></button>
+    <Modal className="wizard-dialog" titleId="wizard-title" onClose={onCancel} closeLabel="Закрыть мастер создания">
         <div className="wizard-heading"><span className="wizard-step">ШАГ 1 ИЗ 1</span><span className="wizard-icon"><Icon name="files"/></span><h2 id="wizard-title">Новый рабочий лист</h2><p>Задайте основу — детали можно будет поменять в редакторе.</p></div>
         <form className="wizard-form" onSubmit={submit}>
           <label className="field-label">Название материала<input required maxLength={100} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Например, Дроби и части целого"/></label>
@@ -37,9 +35,8 @@ export function CreateWizard({ onCancel, onCreate, error }: { onCancel: () => vo
           </div></div>
           <div className="blank-page-note"><Icon name="sparkle"/><span><strong>Начнём с чистого листа</strong><small>Добавьте только те блоки, которые нужны вашему уроку.</small></span></div>
           {error && <p className="form-error" role="alert">{error}</p>}
-          <div className="wizard-actions"><button type="button" className="secondary-button" onClick={onCancel}>Отмена</button><button type="submit" className="primary-button" disabled={isSubmitting || !title.trim()}>{isSubmitting ? 'Создаём…' : 'Создать и перейти'}<Icon name="arrow"/></button></div>
+          <div className="wizard-actions"><button type="button" className="secondary-button" onClick={onCancel}>Отмена</button><button type="submit" className="primary-button" aria-busy={isSubmitting} disabled={isSubmitting || !title.trim()}>{isSubmitting ? 'Создаём…' : 'Создать и перейти'}<Icon name="arrow"/></button></div>
         </form>
-      </section>
-    </div>
+      </Modal>
   )
 }
