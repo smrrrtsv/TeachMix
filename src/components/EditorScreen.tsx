@@ -249,7 +249,7 @@ export function EditorScreen({ initialMaterial, onPersist, onExit }: { initialMa
           <aside className="editor-inspector" aria-label="Параметры выбранного элемента">
             <div className="inspector-top"><span className="section-kicker">НАСТРОЙКИ</span><h2>{selectedBlock ? labelForBlock(selectedBlock.kind) : 'Страница и урок'}</h2></div>
             {selectedBlock ? <BlockInspector key={selectedBlock.id} block={selectedBlock} onDuplicate={() => addBlock(selectedBlock.kind, selectedBlock)} stickers={stickerCatalog?.stickers ?? []} onChange={(next, typing) => updateBlock(selectedBlock.id, () => next, typing)} onChooseImage={() => fileInput.current?.click()} onOpenDecorationLibrary={() => { setDecorationNotice(''); setDecorationPicker({ targetBlockId: selectedBlock.id }) }} onRemove={() => removeBlock(selectedBlock.id)}/> : <PageInspector material={material} onChange={(updates) => updateMaterial((current) => ({ ...current, ...updates }))} onThemeChange={(theme, overrides) => updateMaterial((current) => ({ ...current, theme, themeOverrides: Object.keys(overrides).length ? overrides : undefined }))}/>}
-            <input ref={fileInput} className="visually-hidden" type="file" accept="image/*" aria-label="Выбрать изображение с устройства" onChange={(event) => {
+            <input ref={fileInput} hidden type="file" accept="image/*" aria-label="Выбрать изображение с устройства" onChange={(event) => {
               const file = event.target.files?.[0]
               if (!file || !selectedBlock) return
               const reader = new FileReader()

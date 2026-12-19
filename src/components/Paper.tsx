@@ -45,7 +45,12 @@ export function Paper({ material, style, children, decorations, pageNumber, onCl
       layout()
     }
     fitMath()
-    const observer = new ResizeObserver(layout)
+    // layout writes the observed viewport height. Defer that write until the next frame.
+    let pendingFrame = 0
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(pendingFrame)
+      pendingFrame = requestAnimationFrame(layout)
+    })
     observer.observe(host)
     observer.observe(body)
     if (!vertical) for (const child of body.children) observer.observe(child)
@@ -53,6 +58,7 @@ export function Paper({ material, style, children, decorations, pageNumber, onCl
     body.addEventListener('load', layout, true)
     return () => {
       observer.disconnect()
+      cancelAnimationFrame(pendingFrame)
       document.fonts.removeEventListener('loadingdone', fitMath)
       body.removeEventListener('load', layout, true)
     }
