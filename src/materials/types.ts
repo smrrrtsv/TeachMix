@@ -8,7 +8,7 @@ export type QuestionKind =
   | 'drag-drop'
   | 'long-answer'
 
-export type BlockKind = 'heading' | 'text' | 'image' | 'decoration' | 'divider' | QuestionKind
+export type BlockKind = 'heading' | 'text' | 'formula' | 'image' | 'decoration' | 'divider' | QuestionKind
 export type PageOrientation = 'portrait' | 'landscape'
 
 export type ChoiceOption = { id: string; text: string }
@@ -20,6 +20,7 @@ export type MaterialBlock = {
   kind: BlockKind
   title: string
   content: string
+  formulas?: Record<string, string>
   options?: ChoiceOption[]
   correctOptionIds?: string[]
   expectedAnswers?: string[]
@@ -103,7 +104,7 @@ export function createBlock(kind: BlockKind): MaterialBlock {
 }
 
 export function labelForBlock(kind: BlockKind) {
-  const basicLabels: Partial<Record<BlockKind, string>> = { heading: 'Заголовок', text: 'Текстовый блок', image: 'Изображение', decoration: 'Украшения', divider: 'Разделитель' }
+  const basicLabels: Partial<Record<BlockKind, string>> = { formula: 'Формула', heading: 'Заголовок', text: 'Текстовый блок', image: 'Изображение', decoration: 'Украшения', divider: 'Разделитель' }
   return questionKinds.find((item) => item.kind === kind)?.label ?? basicLabels[kind] ?? 'Элемент'
 }
 
@@ -124,5 +125,5 @@ export function shuffleMatchingRightColumn(blockId: string, pairs: MatchPair[]) 
 }
 
 function defaultBlockText(kind: BlockKind) {
-  return ({ heading: 'Новый раздел', text: 'Введите текст для учеников…', image: 'Добавьте изображение с устройства', decoration: '', divider: '' } as Record<string, string>)[kind]
+  return ({ formula: '', heading: 'Новый раздел', text: 'Введите текст для учеников…', image: 'Добавьте изображение с устройства', decoration: '', divider: '' } as Record<string, string>)[kind]
 }

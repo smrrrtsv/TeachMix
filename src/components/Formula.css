@@ -1,0 +1,40 @@
+.formula-editor {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 10px 0;
+  color: #23375a;
+  font-size: 14px;
+  font-weight: 600;
+}
+.formula-editor math-field, .formula-editor textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid #cdddf4;
+  border-radius: 10px;
+  background: white;
+  font-size: 20px;
+}
+.formula-editor math-field:focus-within { outline: 2px solid #ef74ab; }
+.formula-editor textarea { font: 14px monospace; resize: vertical; }
+.formula-editor small { color: #526687; font-weight: 400; }
+.formula-tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.formula-tools button {
+  padding: 7px 10px;
+  color: #213862;
+  background: #eaf3ff;
+  border: 0;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.formula-tools button:hover, .formula-tools button[aria-pressed=true] { background: #ffe0ee; }
+.canvas-formula { text-align: center; font-size: 1.3em; overflow-x: auto; }
+.formula-view { display: inline-block; white-space: nowrap; vertical-align: baseline; }
+@media print {
+  .formula-editor, .formula-tools, .ML__keyboard { display: none !important; }
+  .canvas-formula { overflow: visible; }
+}

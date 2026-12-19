@@ -48,7 +48,11 @@ export function ThemeSettings({ themeId, overrides, onChange }: ThemeSettingsPro
     const validOverrides = Object.fromEntries(themeColorFields
       .filter(({ key: colorKey }) => isValidThemeColor(overrides?.[colorKey]))
       .map(({ key: colorKey }) => [colorKey, overrides?.[colorKey]])) as WorksheetThemeOverrides
-    setHexDrafts((drafts) => ({ ...drafts, [key]: value.toUpperCase() }))
+    setHexDrafts((drafts) => {
+      const next = { ...drafts }
+      delete next[key]
+      return next
+    })
     onChange(activeTheme.id, { ...validOverrides, [key]: value.toUpperCase() })
   }
 
@@ -56,7 +60,7 @@ export function ThemeSettings({ themeId, overrides, onChange }: ThemeSettingsPro
     const draft = hexDrafts[key]
     if (!draft) return
     if (isValidThemeColor(draft)) updateColor(key, draft)
-    else setHexDrafts((drafts) => ({ ...drafts, [key]: resolvedColors[key] }))
+    else setHexDrafts({})
   }
 
   return <section className="theme-settings" aria-labelledby="theme-settings-title">

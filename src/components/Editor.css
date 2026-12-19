@@ -120,3 +120,6 @@
   .sequence-editor-row { grid-template-columns: 25px minmax(0,1fr) 24px; gap: 5px; padding: 6px; }
   .sequence-preview li { grid-template-columns: 27px minmax(0,1fr) 14px; gap: 7px; padding-inline: 8px; }
 }
+
+.editor-toolbar .history-button { width: 34px; padding: 0; }
+.editor-toolbar .history-button:disabled { opacity: .4; background: var(--white); cursor: default; }
