@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { WorksheetMaterial } from '../materials/types'
 import { Icon } from './Icon'
 
-export function MaterialsPage({ materials, onCreate, onOpen, onDelete, loadError }: { materials: WorksheetMaterial[]; onCreate: () => void; onOpen: (material: WorksheetMaterial) => void; onDelete: (materialId: string) => Promise<void>; loadError: string }) {
+export function MaterialsPage({ materials, onCreate, onOpen, onDelete }: { materials: WorksheetMaterial[]; onCreate: () => void; onOpen: (material: WorksheetMaterial) => void; onDelete: (materialId: string) => Promise<void> }) {
   const [pendingDelete, setPendingDelete] = useState<WorksheetMaterial | null>(null)
   const [deleteError, setDeleteError] = useState('')
   const [notice, setNotice] = useState('')
@@ -37,8 +37,7 @@ export function MaterialsPage({ materials, onCreate, onOpen, onDelete, loadError
   }
 
   return <main className="materials-page">
-    <div className="materials-heading"><div><span className="section-kicker">ВАША КОЛЛЕКЦИЯ</span><h1>Мои материалы</h1><p>Рабочие листы хранятся локально в этом браузере.</p></div><button className="primary-button" onClick={onCreate}><Icon name="plus"/> Создать материал</button></div>
-    {loadError && <p className="materials-error" role="alert">{loadError}</p>}
+    <div className="materials-heading"><div><span className="section-kicker">ВАША КОЛЛЕКЦИЯ</span><h1>Мои материалы</h1><p>Рабочие листы хранятся в вашем аккаунте.</p></div><button className="primary-button" onClick={onCreate}><Icon name="plus"/> Создать материал</button></div>
     {notice && <p className="materials-success" role="status" aria-live="polite"><span>{notice}</span><button type="button" onClick={() => setNotice('')} aria-label="Скрыть уведомление"><Icon name="close"/></button></p>}
     {materials.length ? <div className="materials-grid">{materials.map((material) => <article key={material.id} className="material-card">
       <button type="button" className="material-card-open" onClick={() => onOpen(material)} aria-label={`Открыть материал: ${material.title || 'Без названия'}`}>

@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from './Icon'
 import type { CSSProperties } from 'react'
 import { createBlock, createId, labelForBlock, questionKinds, shuffleMatchingRightColumn, type BlockKind, type MaterialBlock, type MatchPair, type WorksheetMaterial } from '../materials/types'
@@ -35,6 +35,7 @@ export function EditorScreen({ initialMaterial, onPersist, onExit }: { initialMa
   const [stickerCatalogRetry, setStickerCatalogRetry] = useState(0)
   const [isLoadingStickerCatalog, setIsLoadingStickerCatalog] = useState(true)
   const fileInput = useRef<HTMLInputElement>(null)
+  const lastSave = useRef(0)
   const revision = useRef(0)
   const activePage = material.pages.find((page) => page.id === activePageId) ?? material.pages[0]
   const selectedBlock = activePage?.blocks.find((block) => block.id === selectedBlockId) ?? null
@@ -44,15 +45,22 @@ export function EditorScreen({ initialMaterial, onPersist, onExit }: { initialMa
   const unresolvedStickers = material.pages.flatMap((page) => page.blocks).some((block) => block.stickerId && !stickerCatalog?.stickers.some((sticker) => sticker.id === block.stickerId))
 
   const save = useCallback(async (target: WorksheetMaterial) => {
+    const request = ++lastSave.current
     const savedRevision = revision.current
     setSaveState('saving')
     try {
       await onPersist({ ...target, updatedAt: new Date().toISOString() })
+      if (request !== lastSave.current) return false
       setSaveState(revision.current === savedRevision ? 'saved' : 'dirty')
       setSaveMessage('')
-      return true
+      return revision.current === savedRevision
+    } catch {
+      if (request === lastSave.current) {
+        setSaveState('error')
+        setSaveMessage('Не удалось сохранить лист в облаке. Проверьте соединение и нажмите «Сохранить» ещё раз.')
+      }
+      return false
     }
-    catch { setSaveState('error'); setSaveMessage('Не удалось сохранить. Проверьте доступность локального хранилища и повторите попытку.'); return false }
   }, [onPersist])
 
   useEffect(() => {
@@ -238,7 +246,7 @@ function BlockInspector({ block, stickers, onChange, onChooseImage, onOpenDecora
   return <div className="inspector-content">
     <label className="field-label">Название элемента<input value={block.title} maxLength={120} onChange={(event) => set({ title: event.target.value })}/></label>
     {block.kind !== 'divider' && block.kind !== 'image' && block.kind !== 'decoration' && <label className="field-label">{isQuestion ? 'Формулировка задания' : block.kind === 'heading' ? 'Текст заголовка' : 'Текст'}<textarea rows={isQuestion ? 4 : 5} value={block.content} onChange={(event) => set({ content: event.target.value })}/></label>}
-    {block.kind === 'image' && <div className="image-settings">{block.imageDataUrl ? <img src={block.imageDataUrl} alt="Предпросмотр изображения для рабочего листа"/> : <span>Изображение хранится только в этом браузере вместе с листом.</span>}<button className="secondary-button" onClick={onChooseImage}>Выбрать файл</button></div>}
+    {block.kind === 'image' && <div className="image-settings">{block.imageDataUrl ? <img src={block.imageDataUrl} alt="Предпросмотр изображения для рабочего листа"/> : <span>Изображение хранится в облаке вместе с листом.</span>}<button className="secondary-button" onClick={onChooseImage}>Выбрать файл</button></div>}
     {(block.kind === 'single-choice' || block.kind === 'multiple-choice') && <ChoiceSettings block={block} onChange={set}/>}
     {(block.kind === 'fill-blanks' || block.kind === 'short-answer') && <label className="field-label">{block.kind === 'fill-blanks' ? 'Ответы по порядку' : 'Ожидаемые ответы'}<textarea rows={3} value={(block.expectedAnswers ?? []).join('\n')} onChange={(event) => set({ expectedAnswers: event.target.value.split('\n') })}/><small>Каждый ответ укажите с новой строки.</small></label>}
     {block.kind === 'matching' && <MatchingSettings pairs={block.pairs ?? []} onChange={(pairs) => set({ pairs })}/>}
@@ -246,7 +254,7 @@ function BlockInspector({ block, stickers, onChange, onChooseImage, onOpenDecora
     {block.kind === 'decoration' && <DecorationSettings block={block} sticker={stickers.find((item) => item.id === block.stickerId)} onChange={set} onOpenLibrary={onOpenDecorationLibrary} onRemove={onRemove}/>}
     {block.kind === 'drag-drop' && <label className="field-label">Объекты и группы<textarea rows={6} value={(block.dragItems ?? []).join('\n')} onChange={(event) => set({ dragItems: event.target.value.split('\n') })}/><small>Опишите объект и группу назначения в каждой строке.</small></label>}
     {isQuestion && <div className="question-kind-note">Тип задания: <strong>{questionKinds.find((question) => question.kind === block.kind)?.label}</strong></div>}
-    <div className="inspector-tip"><Icon name="sparkle"/><span>Изменения сохраняются автоматически на этом устройстве.</span></div>
+    <div className="inspector-tip"><Icon name="sparkle"/><span>Изменения сохраняются автоматически в облаке.</span></div>
   </div>
 }
 

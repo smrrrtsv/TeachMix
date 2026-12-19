@@ -1,12 +1,13 @@
 import { Icon, type IconName } from './Icon'
 
-export type Section = 'home' | 'materials' | 'templates' | 'import'
+export type Section = 'home' | 'materials' | 'templates' | 'import' | 'profile'
 
 const items: { id: Section; label: string; icon: IconName }[] = [
   { id: 'home', label: 'Главная', icon: 'home' },
   { id: 'materials', label: 'Мои материалы', icon: 'files' },
   { id: 'templates', label: 'Шаблоны', icon: 'grid' },
   { id: 'import', label: 'Импорт PDF', icon: 'upload' },
+  { id: 'profile', label: 'Профиль', icon: 'leaf' },
 ]
 
 export function Sidebar({ activeSection, onNavigate }: { activeSection: Section; onNavigate: (section: Section) => void }) {
