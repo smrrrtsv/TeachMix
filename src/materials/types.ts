@@ -39,6 +39,22 @@ export type MaterialBlock = {
 
 export type WorksheetPage = { id: string; blocks: MaterialBlock[] }
 
+export type WorksheetThemeId = 'pink-sky' | 'lavender' | 'nature' | 'peach' | 'minimal' | 'bright'
+export type WorksheetThemeColors = {
+  pageBackground: string
+  text: string
+  secondaryText: string
+  heading: string
+  taskBackground: string
+  accent: string
+  border: string
+  divider: string
+  answerBackground: string
+  answerLine: string
+  decoration: string
+}
+export type WorksheetThemeOverrides = Partial<WorksheetThemeColors>
+
 export type WorksheetMaterial = {
   id: string
   title: string
@@ -48,6 +64,7 @@ export type WorksheetMaterial = {
   audience: string
   page: { format: 'A4'; orientation: PageOrientation }
   theme: string
+  themeOverrides?: WorksheetThemeOverrides
   pages: WorksheetPage[]
   createdAt: string
   updatedAt: string

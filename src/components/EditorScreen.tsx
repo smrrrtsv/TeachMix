@@ -1,9 +1,13 @@
 ﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from './Icon'
+import type { CSSProperties } from 'react'
 import { createBlock, createId, labelForBlock, questionKinds, shuffleMatchingRightColumn, type BlockKind, type MaterialBlock, type MatchPair, type WorksheetMaterial } from '../materials/types'
 import { loadStickerCatalog, type StickerAsset, type StickerCatalog } from '../materials/stickers'
+import { resolveWorksheetTheme, worksheetThemeCssVariables } from '../materials/themes'
+import type { WorksheetThemeId, WorksheetThemeOverrides } from '../materials/types'
 import { DecorationArt, DecorationLibrary } from './DecorationLibrary'
 import { decorationColors } from './DecorationCatalog'
+import { ThemeSettings } from './ThemeSettings'
 import './Editor.css'
 import './EditorRefinements.css'
 import './PdfExport.css'
@@ -34,6 +38,8 @@ export function EditorScreen({ initialMaterial, onPersist, onExit }: { initialMa
   const revision = useRef(0)
   const activePage = material.pages.find((page) => page.id === activePageId) ?? material.pages[0]
   const selectedBlock = activePage?.blocks.find((block) => block.id === selectedBlockId) ?? null
+  const worksheetColors = useMemo(() => resolveWorksheetTheme(material.theme, material.themeOverrides), [material.theme, material.themeOverrides])
+  const worksheetStyle = useMemo(() => worksheetThemeCssVariables(worksheetColors) as CSSProperties, [worksheetColors])
   const printablePages = material.pages.filter((page) => page.blocks.length > 0)
   const unresolvedStickers = material.pages.flatMap((page) => page.blocks).some((block) => block.stickerId && !stickerCatalog?.stickers.some((sticker) => sticker.id === block.stickerId))
 
@@ -169,7 +175,7 @@ export function EditorScreen({ initialMaterial, onPersist, onExit }: { initialMa
       {pdfStatus === 'success' && <div className="editor-success" role="status" aria-live="polite"><span>{pdfMessage}</span></div>}
       {unresolvedStickers && !isLoadingStickerCatalog && stickerCatalogError && <div className="editor-error" role="alert">Экспорт временно недоступен: не удалось загрузить стикеры, используемые в материале. {stickerCatalogError}</div>}
       {decorationNotice && <div className="editor-success" role="status" aria-live="polite"><span>{decorationNotice}</span><button type="button" onClick={() => setDecorationNotice('')} aria-label="Скрыть уведомление"><Icon name="close"/></button></div>}
-      {preview ? <PreviewCanvas material={material} stickers={stickerCatalog?.stickers ?? []}/> : (
+      {preview ? <PreviewCanvas material={material} stickers={stickerCatalog?.stickers ?? []} worksheetStyle={worksheetStyle}/> : (
       <div className="editor-layout">
           <aside className="editor-catalog" aria-label="Каталог элементов">
             <div className="panel-heading"><span className="section-kicker">КОНСТРУКТОР</span><h2>Добавить на лист</h2><p>Нажмите на элемент, чтобы добавить его на страницу.</p></div>
@@ -180,7 +186,7 @@ export function EditorScreen({ initialMaterial, onPersist, onExit }: { initialMa
 
           <main className="editor-workspace">
             <div className="canvas-toolbar"><div><span className="section-kicker">РАБОЧАЯ ОБЛАСТЬ</span><strong>{material.subject || 'Без предмета'}{material.topic ? ` · ${material.topic}` : ''}</strong></div><div className="page-switcher" role="tablist" aria-label="Страницы рабочего листа">{material.pages.map((page, index) => <button key={page.id} role="tab" aria-selected={page.id === activePageId} className={page.id === activePageId ? 'selected' : ''} onClick={() => { setActivePageId(page.id); setSelectedBlockId(null) }}>Стр. {index + 1}</button>)}<button className="add-page-button" onClick={addPage} aria-label="Добавить страницу"><Icon name="plus"/></button></div></div>
-            <div className="paper-stage"><article className={`worksheet-paper ${material.page.orientation}`} aria-label={`Страница ${material.page.format}, ${material.page.orientation === 'portrait' ? 'книжная' : 'альбомная'}`}>
+            <div className="paper-stage"><article className={`worksheet-paper ${material.page.orientation}`} style={worksheetStyle} onClick={(event) => { if (event.target === event.currentTarget) setSelectedBlockId(null) }} aria-label={`Страница ${material.page.format}, ${material.page.orientation === 'portrait' ? 'книжная' : 'альбомная'}`}>
               {activePage?.blocks.length ? activePage.blocks.map((block, index) => <CanvasBlock key={block.id} block={block} index={index} selected={selectedBlockId === block.id} preview={false} stickers={stickerCatalog?.stickers ?? []} onSelect={() => setSelectedBlockId(block.id)} onMove={(direction) => moveBlock(block.id, direction)} onDelete={() => removeBlock(block.id)}/>) : <div className="paper-empty"><div className="paper-empty-icon"><Icon name="plus"/></div><h2>Ваш лист начинается здесь</h2><p>Добавьте заголовок или задание из каталога, чтобы собрать материал.</p><span>Формат A4 · {material.page.orientation === 'portrait' ? 'книжная ориентация' : 'альбомная ориентация'}</span></div>}
               <span className="paper-page-number">{material.pages.findIndex((page) => page.id === activePageId) + 1}</span>
             </article></div>
@@ -189,7 +195,7 @@ export function EditorScreen({ initialMaterial, onPersist, onExit }: { initialMa
 
           <aside className="editor-inspector" aria-label="Параметры выбранного элемента">
             <div className="inspector-top"><span className="section-kicker">НАСТРОЙКИ</span><h2>{selectedBlock ? labelForBlock(selectedBlock.kind) : 'Страница и урок'}</h2></div>
-            {selectedBlock ? <BlockInspector block={selectedBlock} stickers={stickerCatalog?.stickers ?? []} onChange={(next) => updateBlock(selectedBlock.id, () => next)} onChooseImage={() => fileInput.current?.click()} onOpenDecorationLibrary={() => { setDecorationNotice(''); setDecorationPicker({ targetBlockId: selectedBlock.id }) }} onRemove={() => removeBlock(selectedBlock.id)}/> : <PageInspector material={material} onChange={(updates) => updateMaterial((current) => ({ ...current, ...updates }))}/>}
+            {selectedBlock ? <BlockInspector block={selectedBlock} stickers={stickerCatalog?.stickers ?? []} onChange={(next) => updateBlock(selectedBlock.id, () => next)} onChooseImage={() => fileInput.current?.click()} onOpenDecorationLibrary={() => { setDecorationNotice(''); setDecorationPicker({ targetBlockId: selectedBlock.id }) }} onRemove={() => removeBlock(selectedBlock.id)}/> : <PageInspector material={material} onChange={(updates) => updateMaterial((current) => ({ ...current, ...updates }))} onThemeChange={(theme, overrides) => updateMaterial((current) => ({ ...current, theme, themeOverrides: Object.keys(overrides).length ? overrides : undefined }))}/>}
             <input ref={fileInput} className="visually-hidden" type="file" accept="image/*" aria-label="Выбрать изображение с устройства" onChange={(event) => {
               const file = event.target.files?.[0]
               if (!file || !selectedBlock) return
@@ -222,8 +228,8 @@ function PdfExportLoadingOverlay({ title, status }: { title: string; status: str
   </div>
 }
 
-function PageInspector({ material, onChange }: { material: WorksheetMaterial; onChange: (updates: Partial<WorksheetMaterial>) => void }) {
-  return <div className="inspector-content"><label className="field-label">Предмет<input value={material.subject} onChange={(event) => onChange({ subject: event.target.value })} placeholder="Например, математика"/></label><label className="field-label">Тема<input value={material.topic} onChange={(event) => onChange({ topic: event.target.value })} placeholder="Тема урока"/></label><label className="field-label">Класс или возраст<input value={material.audience} onChange={(event) => onChange({ audience: event.target.value })} placeholder="Например, 5 класс"/></label><label className="field-label">Формат бумаги<select value="A4" disabled><option>A4</option></select></label><span className="field-label">Ориентация страницы</span><div className="orientation-options inspector-orientation"><button className={`orientation-option${material.page.orientation === 'portrait' ? ' selected' : ''}`} onClick={() => onChange({ page: { ...material.page, orientation: 'portrait' } })}><span className="page-orientation portrait-icon"/>Книжная</button><button className={`orientation-option${material.page.orientation === 'landscape' ? ' selected' : ''}`} onClick={() => onChange({ page: { ...material.page, orientation: 'landscape' } })}><span className="page-orientation landscape-icon"/>Альбомная</button></div><div className="inspector-tip"><Icon name="sparkle"/><span>Выберите блок на листе, чтобы настроить его содержимое.</span></div></div>
+function PageInspector({ material, onChange, onThemeChange }: { material: WorksheetMaterial; onChange: (updates: Partial<WorksheetMaterial>) => void; onThemeChange: (theme: WorksheetThemeId, overrides: WorksheetThemeOverrides) => void }) {
+  return <div className="inspector-content"><label className="field-label">Предмет<input value={material.subject} onChange={(event) => onChange({ subject: event.target.value })} placeholder="Например, математика"/></label><label className="field-label">Тема<input value={material.topic} onChange={(event) => onChange({ topic: event.target.value })} placeholder="Тема урока"/></label><label className="field-label">Класс или возраст<input value={material.audience} onChange={(event) => onChange({ audience: event.target.value })} placeholder="Например, 5 класс"/></label><label className="field-label">Формат бумаги<select value="A4" disabled><option>A4</option></select></label><span className="field-label">Ориентация страницы</span><div className="orientation-options inspector-orientation"><button className={`orientation-option${material.page.orientation === 'portrait' ? ' selected' : ''}`} onClick={() => onChange({ page: { ...material.page, orientation: 'portrait' } })}><span className="page-orientation portrait-icon"/>Книжная</button><button className={`orientation-option${material.page.orientation === 'landscape' ? ' selected' : ''}`} onClick={() => onChange({ page: { ...material.page, orientation: 'landscape' } })}><span className="page-orientation landscape-icon"/>Альбомная</button></div><ThemeSettings themeId={material.theme} overrides={material.themeOverrides} onChange={onThemeChange}/><div className="inspector-tip"><Icon name="sparkle"/><span>Выберите блок на листе, чтобы настроить его содержимое.</span></div></div>
 }
 
 function BlockInspector({ block, stickers, onChange, onChooseImage, onOpenDecorationLibrary, onRemove }: { block: MaterialBlock; stickers: StickerAsset[]; onChange: (block: MaterialBlock) => void; onChooseImage: () => void; onOpenDecorationLibrary: () => void; onRemove: () => void }) {
@@ -328,7 +334,7 @@ function CanvasBlock({ block, index, selected, preview, stickers, onSelect, onMo
   return <section className={`canvas-block kind-${block.kind}${isPlacedDecoration ? ' placed-decoration' : ''}${selected ? ' selected' : ''}${preview ? ' preview-block' : ''}`} style={decorationStyle} onClick={onSelect} aria-label={block.title}>
     {!preview && <div className="block-controls"><button onClick={(event) => { event.stopPropagation(); onMove(-1) }} aria-label="Переместить блок вверх" disabled={index === 0}>↑</button><span>{block.title || labelForBlock(block.kind)}</span><button onClick={(event) => { event.stopPropagation(); onMove(1) }} aria-label="Переместить блок вниз">↓</button>{onDelete && <button onClick={(event) => { event.stopPropagation(); onDelete() }} aria-label="Удалить блок"><Icon name="close"/></button>}</div>}
     {block.kind === 'divider' ? <hr/> : block.kind === 'image' ? block.imageDataUrl ? <img className="canvas-image" src={block.imageDataUrl} alt={block.title || 'Иллюстрация'}/> : <div className="canvas-image-placeholder"><Icon name="grid"/><span>{block.title}</span><small>Изображение ещё не добавлено</small></div> : <>
-      <div className="canvas-block-title">{block.kind === 'heading' ? <h2>{block.content || 'Заголовок раздела'}</h2> : block.kind === 'decoration' ? block.stickerId ? sticker ? <span className="canvas-sticker-art"><img src={sticker.url} alt={sticker.title_ru}/></span> : <span className="canvas-sticker-missing">{block.title}</span> : block.decorationId ? <span className="canvas-decoration-art" style={{ color: block.decorationColor ?? decorationColors[0].value }}><DecorationArt id={block.decorationId} size={block.decorationSize ?? 56}/></span> : <span className="canvas-decoration">{block.content}</span> : null}</div>
+      <div className="canvas-block-title">{block.kind === 'heading' ? <h2>{block.content || 'Заголовок раздела'}</h2> : block.kind === 'decoration' ? block.stickerId ? sticker ? <span className="canvas-sticker-art"><img src={sticker.url} alt={sticker.title_ru}/></span> : <span className="canvas-sticker-missing">{block.title}</span> : block.decorationId ? <span className="canvas-decoration-art" style={{ color: block.decorationColor ?? 'var(--ws-decoration)' }}><DecorationArt id={block.decorationId} size={block.decorationSize ?? 56}/></span> : <span className="canvas-decoration">{block.content}</span> : null}</div>
       {block.kind !== 'heading' && block.kind !== 'decoration' && block.kind !== 'text' && <p className="canvas-question">{block.content}</p>}
       {block.kind === 'text' && <p className="canvas-text">{block.content}</p>}
       {(block.kind === 'single-choice' || block.kind === 'multiple-choice') && <div className="canvas-options">{(block.options ?? []).map((option) => <span key={option.id}><i/>{option.text}</span>)}</div>}
@@ -365,10 +371,10 @@ function matchingLetter(index: number) {
   return result
 }
 
-function PreviewCanvas({ material, stickers }: { material: WorksheetMaterial; stickers: StickerAsset[] }) {
+function PreviewCanvas({ material, stickers, worksheetStyle }: { material: WorksheetMaterial; stickers: StickerAsset[]; worksheetStyle: CSSProperties }) {
   const pages = useMemo(() => {
     const populatedPages = material.pages.filter((page) => page.blocks.length > 0)
     return populatedPages.length > 0 ? populatedPages : material.pages.slice(0, 1)
   }, [material.pages])
-  return <main className="preview-screen"><div className="preview-top"><div><span className="section-kicker">ПРЕДПРОСМОТР</span><h1>{material.title}</h1></div></div><div className="preview-pages">{pages.map((page, index) => <article key={page.id} className={`worksheet-paper preview-paper ${material.page.orientation}`}><h2 className="preview-title">{material.title}</h2>{(material.subject || material.topic || material.audience) && <p className="preview-meta">{[material.subject, material.topic, material.audience].filter(Boolean).join(' · ')}</p>}{page.blocks.map((block, blockIndex) => <CanvasBlock key={block.id} block={block} index={blockIndex} selected={false} preview stickers={stickers} onSelect={() => undefined} onMove={() => undefined}/>)}<span className="paper-page-number">{index + 1}</span></article>)}</div></main>
+  return <main className="preview-screen"><div className="preview-top"><div><span className="section-kicker">ПРЕДПРОСМОТР</span><h1>{material.title}</h1></div></div><div className="preview-pages">{pages.map((page, index) => <article key={page.id} className={`worksheet-paper preview-paper ${material.page.orientation}`} style={worksheetStyle}><h2 className="preview-title">{material.title}</h2>{(material.subject || material.topic || material.audience) && <p className="preview-meta">{[material.subject, material.topic, material.audience].filter(Boolean).join(' · ')}</p>}{page.blocks.map((block, blockIndex) => <CanvasBlock key={block.id} block={block} index={blockIndex} selected={false} preview stickers={stickers} onSelect={() => undefined} onMove={() => undefined}/>)}<span className="paper-page-number">{index + 1}</span></article>)}</div></main>
 }

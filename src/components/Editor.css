@@ -74,6 +74,33 @@
 .sequence-preview li:nth-child(even) .sequence-preview-number { background: var(--sky); color: var(--navy); }
 .sequence-preview-text { min-width: 0; padding-top: 4px; color: var(--navy); font-size: 10px; line-height: 1.6; overflow-wrap: anywhere; white-space: pre-wrap; }
 .sequence-preview li > svg { width: 14px; height: 14px; margin-top: 5px; color: var(--sky-accent); }
+.worksheet-paper {
+  --navy: var(--ws-text);
+  --muted: var(--ws-secondary-text);
+  --pink: var(--ws-accent);
+  --pink-hover: var(--ws-accent);
+  --pink-soft: var(--ws-border);
+  --pink-bg: var(--ws-answer-bg);
+  --pink-wash: var(--ws-task-bg);
+  --sky: var(--ws-answer-bg);
+  --sky-accent: var(--ws-answer-line);
+  --sky-wash: var(--ws-task-bg);
+  --line-pink: var(--ws-border);
+  --line-blue: var(--ws-divider);
+  color: var(--ws-text);
+  border-color: var(--ws-border);
+  background-color: var(--ws-page-bg);
+}
+.worksheet-paper .preview-title,.worksheet-paper .canvas-block-title h2,.worksheet-paper .paper-empty h2 { color: var(--ws-heading); }
+.worksheet-paper .canvas-block { color: var(--ws-text); border-color: transparent; }
+.worksheet-paper .canvas-block:is(.kind-single-choice,.kind-multiple-choice,.kind-fill-blanks,.kind-matching,.kind-sequence,.kind-short-answer,.kind-drag-drop,.kind-long-answer) { border-color: var(--ws-border); background-color: var(--ws-task-bg); }
+.worksheet-paper .canvas-block:hover:not(.selected) { border-color: var(--ws-divider); background-color: var(--ws-task-bg); }
+.worksheet-paper .canvas-block.selected { border-color: var(--ws-accent); background-color: var(--ws-task-bg); }
+.worksheet-paper .canvas-text,.worksheet-paper .canvas-question,.worksheet-paper .sequence-preview-text { color: var(--ws-text); }
+.worksheet-paper .canvas-options i { background-color: var(--ws-answer-bg); border-color: var(--ws-answer-line); }
+.worksheet-paper .answer-lines span,.worksheet-paper .answer-line,.worksheet-paper .long-answer-lines i,.worksheet-paper .matching-preview i { background-color: var(--ws-answer-line); border-color: var(--ws-answer-line); }
+.worksheet-paper .canvas-block > hr { border-top-color: var(--ws-divider); }
+.worksheet-paper .canvas-decoration,.worksheet-paper .canvas-decoration-art { color: var(--ws-decoration); }
 .preview-block .sequence-preview { gap: 7px; }
 .preview-block .sequence-preview li { padding: 8px 10px; }
 @media (max-width: 900px) {

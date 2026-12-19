@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Icon } from './Icon'
 import { createId, type PageOrientation, type WorksheetMaterial } from '../materials/types'
+import { defaultWorksheetThemeId } from '../materials/themes'
 
 export function CreateWizard({ onCancel, onCreate, error }: { onCancel: () => void; onCreate: (material: WorksheetMaterial) => Promise<void>; error: string }) {
   const [title, setTitle] = useState('Новый рабочий лист')
@@ -16,7 +17,7 @@ export function CreateWizard({ onCancel, onCreate, error }: { onCancel: () => vo
     const now = new Date().toISOString()
     const material: WorksheetMaterial = {
       id: createId(), title: title.trim(), type: 'worksheet', subject: subject.trim(), topic: topic.trim(), audience: audience.trim(),
-      page: { format: 'A4', orientation }, theme: 'pink-sky', pages: [{ id: createId(), blocks: [] }], createdAt: now, updatedAt: now, schemaVersion: 1,
+      page: { format: 'A4', orientation }, theme: defaultWorksheetThemeId, pages: [{ id: createId(), blocks: [] }], createdAt: now, updatedAt: now, schemaVersion: 1,
     }
     try { await onCreate(material) } finally { setIsSubmitting(false) }
   }
