@@ -3,7 +3,12 @@ import { client } from '../lib/supabase'
 import {
   blank,
   card,
+  allKinds,
   kinds,
+  trainerKinds,
+  newFields,
+  entry,
+  type Entry,
   names,
   select,
   task,
@@ -31,7 +36,71 @@ function Field({ value, label, change }: { value: Rich; label: string; change: (
   )
 }
 
-function QuestionFields({ q, change }: { q: Task; change: (q: Task) => void }) {
+function TrainerFields({ q, patch }: { q: Task; patch: (values: Partial<Task>) => void }) {
+  const { rows = [], targets = [], solutions = {}, kind } = q
+  const matching = kind === 'matching'
+  const gaps = kind === 'gaps'
+  const classification = kind === 'classification'
+  function edit(list: Entry[], i: number, value: Rich) {
+    return list.map((r, n) => n === i ? { ...r, ...value } : r)
+  }
+  function remove(i: number) {
+    const next = { ...solutions }
+    delete next[rows[i].id]
+    patch({
+      rows: rows.filter((_, n) => n !== i),
+      targets: matching ? targets.filter((_, n) => n !== i) : q.targets,
+      solutions: next,
+    })
+  }
+  return <>
+    {classification && <>
+      {targets.map((t, i) => <div className="option-edit" key={t.id}>
+        <Field label={'Категория ' + (i + 1)} value={t} change={v => patch({ targets: edit(targets, i, v) })} />
+        <button disabled={targets.length <= 2} onClick={() => patch({
+          targets: targets.filter(x => x !== t),
+          solutions: Object.fromEntries(Object.entries(solutions).filter(([, id]) => id !== t.id)),
+        })}>Убрать категорию</button>
+      </div>)}
+      <button onClick={() => patch({ targets: [...targets, entry()] })}>+ Категория</button>
+    </>}
+    {gaps && <small>В тексте выше обозначьте каждый пропуск меткой []. Введите допустимые ответы по одному на строку в порядке пропусков. Регистр и лишние пробелы не учитываются.</small>}
+    {kind === 'sequence' && <small>Задайте правильный порядок. Ученик увидит перемешанные элементы.</small>}
+    {rows.map((r, i) => <div className="option-edit" key={r.id}>
+      <div className={matching ? 'sides' : undefined}>
+        {!gaps && <Field label={(matching ? 'Слева ' : 'Элемент ') + (i + 1)} value={r}
+          change={v => patch({ rows: edit(rows, i, v) })} />}
+        {matching && <Field label={'Справа ' + (i + 1)} value={targets[i]}
+          change={v => patch({ targets: edit(targets, i, v) })} />}
+      </div>
+      {classification && <label>Правильная категория
+        <select value={solutions[r.id] ?? ''} onChange={e => patch({ solutions: { ...solutions, [r.id]: e.target.value } })}>
+          <option value="">Выберите категорию</option>
+          {targets.map((t, n) => <option key={t.id} value={t.id}>{n + 1}. {t.content.replace(/⟦ƒ\d+⟧/g, k => t.formulas?.[k] ?? '')}</option>)}
+        </select>
+      </label>}
+      {gaps && <label>Пропуск {i + 1} · Допустимые ответы
+        <textarea value={solutions[r.id] ?? ''} onChange={e => patch({ solutions: { ...solutions, [r.id]: e.target.value } })} />
+      </label>}
+      <div className="act-row">
+        {kind === 'sequence' && [-1, 1].map(by => <button key={by} disabled={!rows[i + by]} onClick={() => {
+          const next = rows.slice()
+          next.splice(i, 1)
+          next.splice(i + by, 0, r)
+          patch({ rows: next })
+        }}>{by < 0 ? '↑ Выше' : '↓ Ниже'}</button>)}
+        <button disabled={rows.length <= (gaps || classification ? 1 : 2)} onClick={() => remove(i)}>
+          Убрать {matching ? 'пару' : gaps ? 'пропуск' : 'элемент'}
+        </button>
+      </div>
+    </div>)}
+    <button onClick={() => patch({
+      rows: [...rows, entry()], targets: matching ? [...targets, entry()] : q.targets,
+    })}>+ {matching ? 'Пара' : gaps ? 'Пропуск' : 'Элемент'}</button>
+  </>
+}
+
+function QuestionFields({ q, change, trainer }: { q: Task; change: (q: Task) => void; trainer: boolean }) {
   const correct = typeof q.correct === 'string' ? [] : q.correct
   function patch(values: Partial<Task>) {
     change({ ...q, ...values })
@@ -45,17 +114,17 @@ function QuestionFields({ q, change }: { q: Task; change: (q: Task) => void }) {
             value={q.kind}
             onChange={(e) => {
               const kind = e.target.value as Task['kind']
-              patch({ kind, correct: kind === 'short' ? '' : [] })
+              patch(trainer ? newFields(kind) : { kind, correct: kind === 'short' ? '' : [] })
             }}
           >
-            {Object.entries(kinds).map(([v, name]) => (
+            {Object.entries(trainer ? allKinds : kinds).map(([v, name]) => (
               <option key={v} value={v}>
                 {name}
               </option>
             ))}
           </select>
         </label>
-        <label>
+        {(!trainer || !Number.isInteger(q.points) || q.points < 1 || q.points > 1000) && <label>
           Баллы
           <input
             type="number"
@@ -64,10 +133,10 @@ function QuestionFields({ q, change }: { q: Task; change: (q: Task) => void }) {
             value={q.points || ''}
             onChange={(e) => patch({ points: Number(e.target.value) })}
           />
-        </label>
+        </label>}
       </div>
-      <Field label="Формулировка" value={q.front} change={(front) => patch({ front })} />
-      {q.kind === 'short' ? (
+      <Field label={q.kind === 'gaps' ? 'Текст с пропусками []' : 'Формулировка'} value={q.front} change={(front) => patch({ front })} />
+      {trainer && q.kind in trainerKinds ? <TrainerFields q={q} patch={patch} /> : q.kind === 'short' ? (
         <label>
           Правильный ответ
           <input value={String(q.correct)} onChange={(e) => patch({ correct: e.target.value })} />
@@ -109,6 +178,7 @@ function QuestionFields({ q, change }: { q: Task; change: (q: Task) => void }) {
           <button onClick={() => patch({ options: [...q.options, blank()] })}>+ Вариант</button>
         </>
       )}
+      {trainer && <Field label="Подсказка для обучения (необязательно)" value={q.hint ?? blank()} change={hint => patch({ hint })} />}
       <label>
         Пояснение (необязательно)
         <textarea value={q.explanation} onChange={(e) => patch({ explanation: e.target.value })} />
@@ -310,6 +380,21 @@ export function ActivityEditor({ initial, onPersist, onExit }: Props) {
                   onChange={e => change({ ...doc, allowSkip: e.target.checked })} /> Разрешить пропуск вопросов
               </label>
             )}
+            {doc.type === 'interactive' && <div className="act-row">
+              <label>Режим прохождения
+                <select value={doc.mode ?? 'learning'} onChange={e => change({
+                  ...doc, mode: e.target.value === 'challenge' ? 'challenge' : 'learning',
+                  minutes: doc.minutes && Number.isInteger(doc.minutes) && doc.minutes >= 1 && doc.minutes <= 120 ? doc.minutes : 5,
+                })}>
+                  <option value="learning">Обучение</option>
+                  <option value="challenge">Испытание</option>
+                </select>
+              </label>
+              {doc.mode === 'challenge' ? <label>Время на весь тренажёр (1–120 минут)
+                <input type="number" min={1} max={120} value={(doc.minutes ?? 5) || ''}
+                  onChange={e => change({ ...doc, minutes: Number(e.target.value) })} />
+              </label> : <small>Без ограничений по времени и попыткам, с подсказками.</small>}
+            </div>}
             {issue && <p role="alert">{issue}</p>}
             <div className="act-row">
               <button className="accent" disabled={!!issue} onClick={() => run(() => manage('publish'))}>
@@ -383,7 +468,7 @@ export function ActivityEditor({ initial, onPersist, onExit }: Props) {
                   ))}
                 </div>
               ) : (
-                <QuestionFields q={q} change={(next) => list(doc.items.map((x) => (x === q ? next : x)))} />
+                <QuestionFields trainer={doc.type === 'interactive'} q={q} change={(next) => list(doc.items.map((x) => (x === q ? next : x)))} />
               )}
             </section>
           ))}

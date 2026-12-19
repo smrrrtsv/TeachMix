@@ -150,6 +150,37 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.trainer-columns button {
+  display: block;
+  width: 100%;
+  margin-bottom: 10px;
+  white-space: pre-wrap;
+  text-align: left;
+}
+.activity .trainer-columns button[aria-pressed='true'] {
+  background: var(--pink-wash);
+  border-color: var(--pink);
+}
+.trainer-lives {
+  font-size: 24px;
+  color: var(--pink-hover);
+}
+.activity [role="timer"] {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.trainer-gaps {
+  white-space: pre-wrap;
+  font-size: 18px;
+  line-height: 2;
+}
+.activity .trainer-gaps input[aria-label] {
+  display: inline-block;
+  width: 14em;
+  padding: 5px 10px;
+  margin: 0 6px;
+}
+.activity-paper .solution + .solution:before,
 .activity .solution + .solution:before {
   content: ', ';
 }

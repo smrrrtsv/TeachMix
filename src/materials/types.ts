@@ -126,7 +126,7 @@ export function labelForBlock(kind: BlockKind) {
   return writingFields.find(item => item.kind === kind)?.label ?? questionKinds.find((item) => item.kind === kind)?.label ?? basicLabels[kind] ?? 'Элемент'
 }
 
-export function shuffleMatchingRightColumn(blockId: string, pairs: MatchPair[]) {
+export function shuffleMatchingRightColumn<T extends { id: string }>(blockId: string, pairs: T[]) {
   const shuffled = [...pairs]
   if (shuffled.length < 2) return shuffled
 
