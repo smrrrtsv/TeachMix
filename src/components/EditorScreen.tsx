@@ -1,3 +1,4 @@
+import { printWorksheet } from '../pdf/printWorksheet'
 import { FormulaEditor, FormulaText, FormulaView, TextWithFormulas } from './Formula'
 import { useHistory } from './useHistory'
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -35,7 +36,7 @@ export function EditorScreen({ initialMaterial, onPersist, onExit }: { initialMa
   const [saveState, setSaveState] = useState<SaveState>('saved')
   const [saveMessage, setSaveMessage] = useState('')
   const [preview, setPreview] = useState(false)
-  const [pdfStatus, setPdfStatus] = useState<'idle' | 'preparing' | 'success' | 'error'>('idle')
+  const [pdfStatus, setPdfStatus] = useState<'idle' | 'preparing' | 'error'>('idle')
   const [pdfMessage, setPdfMessage] = useState('')
   const [decorationPicker, setDecorationPicker] = useState<{ targetBlockId: string | null } | null>(null)
   const [decorationNotice, setDecorationNotice] = useState('')
@@ -181,29 +182,17 @@ export function EditorScreen({ initialMaterial, onPersist, onExit }: { initialMa
   const exportPdf = async () => {
     if (pdfStatus === 'preparing' || printablePages.length === 0 || unresolvedStickers) return
     setPdfStatus('preparing')
-    setPdfMessage('Подготовка PDF…')
     try {
-      const { exportWorksheetPdf } = await import('../pdf/exportWorksheetPdf')
-      const filename = await exportWorksheetPdf(material, stickerCatalog?.stickers ?? [], setPdfMessage)
-      setPdfStatus('success')
-      setPdfMessage(`PDF успешно создан! Файл «${filename}» скачан.`)
+      await printWorksheet(material.page, (
+        <PreviewCanvas material={material} stickers={stickerCatalog?.stickers ?? []} worksheetStyle={worksheetStyle}/>
+      ))
+      setPdfStatus('idle')
     } catch (error) {
+      console.error('[Worksheet Studio] Print failed', error)
+      setPdfMessage('Не удалось подготовить лист к печати. Проверьте изображения и повторите попытку.')
       setPdfStatus('error')
-      console.error('[Worksheet Studio PDF] Export failed.', error)
-      const technicalMessage = error instanceof Error ? error.message : String(error)
-      setPdfMessage(error instanceof Error && error.name === 'PdfExportError'
-        ? error.message
-        : /unsupported number:\s*NaN/i.test(technicalMessage)
-          ? 'В материале обнаружены некорректные числовые настройки украшения. Проверьте его размер, поворот и положение, затем повторите экспорт.'
-          : 'Не удалось создать PDF. Проверьте изображения и настройки элементов, затем повторите экспорт.')
     }
   }
-
-  useEffect(() => {
-    if (pdfStatus !== 'success') return
-    const timer = window.setTimeout(() => { setPdfStatus('idle'); setPdfMessage('') }, 6500)
-    return () => window.clearTimeout(timer)
-  }, [pdfStatus])
 
   const toolbarStatus = saveState === 'saving' ? 'Сохраняем…' : saveState === 'dirty' ? 'Есть изменения' : saveState === 'error' ? 'Ошибка сохранения' : 'Все изменения сохранены'
 
@@ -224,11 +213,10 @@ export function EditorScreen({ initialMaterial, onPersist, onExit }: { initialMa
         <div className="editor-toolbar-actions">
           <button type="button" className="editor-secondary history-button" title="???????? ???????? (Ctrl/? + Z)" aria-label="???????? ????????" disabled={!history.canUndo} onClick={() => navigateHistory(false)}><Icon name="arrow" style={{ transform: 'rotate(180deg)' }}/></button>
           <button type="button" className="editor-secondary history-button" title="????????? ???????? (Ctrl/? + Shift + Z, Ctrl + Y)" aria-label="????????? ????????" disabled={!history.canRedo} onClick={() => navigateHistory(true)}><Icon name="arrow"/></button>
-          <button className="editor-secondary" onClick={() => setPreview((value) => !value)}><Icon name="grid"/>{preview ? 'К редактору' : 'Просмотр'}</button><button className="editor-secondary editor-pdf" type="button" onClick={() => void exportPdf()} disabled={pdfStatus === 'preparing' || printablePages.length === 0 || unresolvedStickers} title={printablePages.length === 0 ? 'Сначала добавьте содержимое на страницу' : unresolvedStickers ? (isLoadingStickerCatalog ? 'Загружается каталог стикеров' : 'Не все стикеры удалось загрузить') : undefined}><Icon name="files"/>{pdfStatus === 'preparing' ? 'Создаём PDF…' : 'Экспорт PDF'}</button><button className="editor-save" onClick={() => void save(material)} disabled={saveState === 'saving'}><Icon name="files"/>Сохранить</button><button className="editor-exit" onClick={() => void exit()}>Выйти</button></div>
+          <button className="editor-secondary" onClick={() => setPreview((value) => !value)}><Icon name="grid"/>{preview ? 'К редактору' : 'Просмотр'}</button><button className="editor-secondary editor-pdf" type="button" onClick={() => void exportPdf()} disabled={pdfStatus === 'preparing' || printablePages.length === 0 || unresolvedStickers} title={printablePages.length === 0 ? 'Сначала добавьте содержимое на страницу' : unresolvedStickers ? (isLoadingStickerCatalog ? 'Загружается каталог стикеров' : 'Не все стикеры удалось загрузить') : 'В окне печати выберите «Сохранить как PDF» или принтер'}><Icon name="files"/>{pdfStatus === 'preparing' ? 'Подготовка…' : 'Экспорт PDF'}</button><button className="editor-save" onClick={() => void save(material)} disabled={saveState === 'saving'}><Icon name="files"/>Сохранить</button><button className="editor-exit" onClick={() => void exit()}>Выйти</button></div>
       </header>
       {saveMessage && <div className="editor-error" role="alert">{saveMessage}</div>}
       {pdfStatus === 'error' && <div className="editor-error" role="alert">{pdfMessage}</div>}
-      {pdfStatus === 'success' && <div className="editor-success" role="status" aria-live="polite"><span>{pdfMessage}</span></div>}
       {unresolvedStickers && !isLoadingStickerCatalog && stickerCatalogError && <div className="editor-error" role="alert">Экспорт временно недоступен: не удалось загрузить стикеры, используемые в материале. {stickerCatalogError}</div>}
       {decorationNotice && <div className="editor-success" role="status" aria-live="polite"><span>{decorationNotice}</span><button type="button" onClick={() => setDecorationNotice('')} aria-label="Скрыть уведомление"><Icon name="close"/></button></div>}
       {preview ? <PreviewCanvas material={material} stickers={stickerCatalog?.stickers ?? []} worksheetStyle={worksheetStyle}/> : (
@@ -265,7 +253,7 @@ export function EditorScreen({ initialMaterial, onPersist, onExit }: { initialMa
       )}
       {decorationPicker && <DecorationLibrary onClose={() => setDecorationPicker(null)} onAdd={chooseDecoration} categories={stickerCatalog?.categories ?? []} stickers={stickerCatalog?.stickers ?? []} loading={isLoadingStickerCatalog} error={stickerCatalogError} onRetry={() => { setIsLoadingStickerCatalog(true); setStickerCatalogError(''); setStickerCatalogRetry((value) => value + 1) }}/>}
     </div>
-    {pdfStatus === 'preparing' && <PdfExportLoadingOverlay title={material.title.trim() || 'Рабочий лист'} status={pdfMessage}/>}
+    {pdfStatus === 'preparing' && <PdfExportLoadingOverlay title={material.title.trim() || 'Рабочий лист'} status="Загружаем шрифты и изображения…"/>}
     </>
   )
 }
@@ -276,7 +264,7 @@ function PdfExportLoadingOverlay({ title, status }: { title: string; status: str
       <span className="pdf-export-icon"><Icon name="pdf"/></span>
       <span className="section-kicker">PDF · WORKSHEET STUDIO</span>
       <h2 id="pdf-export-title">Подготавливаем ваш рабочий лист</h2>
-      <p id="pdf-export-description">Пожалуйста, подождите. Формируем PDF-файл для печати.</p>
+      <p id="pdf-export-description">В окне печати выберите «Сохранить как PDF» или принтер.</p>
       <div className="pdf-export-progress" role="progressbar" aria-label="Идёт подготовка PDF"><span/></div>
       <span className="pdf-export-status" role="status" aria-live="polite">{status}</span>
       <strong className="pdf-export-document-title">{title}</strong>
@@ -396,7 +384,7 @@ function CanvasBlock({ block, index, selected, preview, stickers, onSelect, onMo
     {!preview && <div className="block-controls"><button onClick={(event) => { event.stopPropagation(); onMove(-1) }} aria-label="Переместить блок вверх" disabled={index === 0}>↑</button><span>{block.title || labelForBlock(block.kind)}</span><button onClick={(event) => { event.stopPropagation(); onMove(1) }} aria-label="Переместить блок вниз">↓</button>{onDelete && <button onClick={(event) => { event.stopPropagation(); onDelete() }} aria-label="Удалить блок"><Icon name="close"/></button>}</div>}
     {block.kind === 'formula' ? <div className="canvas-formula">{block.content ? <FormulaView latex={block.content}/> : !preview && labelForBlock('formula')}</div> : block.kind === 'divider' ? <hr/> : block.kind === 'image' ? block.imageDataUrl ? <img className="canvas-image" src={block.imageDataUrl} alt={block.title || 'Иллюстрация'}/> : <div className="canvas-image-placeholder"><Icon name="grid"/><span>{block.title}</span><small>Изображение ещё не добавлено</small></div> : <>
       <div className="canvas-block-title">{block.kind === 'heading' ? <h2>{block.content || 'Заголовок раздела'}</h2> : block.kind === 'decoration' ? block.stickerId ? sticker ? <span className="canvas-sticker-art"><img src={sticker.url} alt={sticker.title_ru}/></span> : <span className="canvas-sticker-missing">{block.title}</span> : block.decorationId ? <span className="canvas-decoration-art" style={{ color: block.decorationColor ?? 'var(--ws-decoration)' }}><DecorationArt id={block.decorationId} size={block.decorationSize ?? 56}/></span> : <span className="canvas-decoration">{block.content}</span> : null}</div>
-      {block.kind !== 'heading' && block.kind !== 'decoration' && block.kind !== 'text' && <p className="canvas-question"><FormulaText block={block}/></p>}
+      {block.kind !== 'heading' && block.kind !== 'decoration' && block.kind !== 'text' && block.kind !== 'matching' && <p className="canvas-question"><FormulaText block={block}/></p>}
       {block.kind === 'text' && <p className="canvas-text"><FormulaText block={block}/></p>}
       {(block.kind === 'single-choice' || block.kind === 'multiple-choice') && <div className="canvas-options">{(block.options ?? []).map((option) => <span key={option.id}><i/>{option.text}</span>)}</div>}
       {block.kind === 'fill-blanks' && <div className="answer-lines"><span/><span/></div>}
@@ -413,7 +401,7 @@ function MatchingPreview({ block, rightColumn }: { block: MaterialBlock; rightCo
   const pairs = block.pairs ?? []
   return <div className="matching-exercise">
     <h3>{block.title || 'Сопоставление'}</h3>
-    <p>{block.content || 'Соедините линиями элементы слева и соответствующие варианты справа.'}</p>
+    <p className="canvas-question">{block.content ? <FormulaText block={block}/> : 'Соедините линиями элементы слева и соответствующие варианты справа.'}</p>
     <div className="matching-columns">
       <section className="matching-column matching-left"><h4>Элементы</h4>{pairs.map((pair, index) => <div className="matching-card" key={pair.id}><span className="matching-marker matching-number">{index + 1}</span><span>{pair.left || 'Элемент без названия'}</span></div>)}</section>
       <section className="matching-column matching-right"><h4>Варианты ответа</h4>{rightColumn.map((pair, index) => <div className="matching-card" key={pair.id}><span className="matching-marker matching-letter">{matchingLetter(index)}</span><span>{pair.right || 'Вариант без названия'}</span></div>)}</section>
@@ -437,5 +425,5 @@ function PreviewCanvas({ material, stickers, worksheetStyle }: { material: Works
     const populatedPages = material.pages.filter((page) => page.blocks.length > 0)
     return populatedPages.length > 0 ? populatedPages : material.pages.slice(0, 1)
   }, [material.pages])
-  return <main className="preview-screen"><div className="preview-top"><div><span className="section-kicker">ПРЕДПРОСМОТР</span><h1>{material.title}</h1></div></div><div className="preview-pages">{pages.map((page, index) => <article key={page.id} className={`worksheet-paper preview-paper ${material.page.orientation}`} style={worksheetStyle}><h2 className="preview-title">{material.title}</h2>{(material.subject || material.topic || material.audience) && <p className="preview-meta">{[material.subject, material.topic, material.audience].filter(Boolean).join(' · ')}</p>}{page.blocks.map((block, blockIndex) => <CanvasBlock key={block.id} block={block} index={blockIndex} selected={false} preview stickers={stickers} onSelect={() => undefined} onMove={() => undefined}/>)}<span className="paper-page-number">{index + 1}</span></article>)}</div></main>
+  return <main className="preview-screen"><div className="preview-top"><div><span className="section-kicker">ПРЕДПРОСМОТР</span><h1>{material.title}</h1></div><small>Для сохранения выберите «Экспорт PDF», затем «Сохранить как PDF».</small></div><div className="preview-pages">{pages.map((page, index) => <article key={page.id} className={`worksheet-paper preview-paper ${material.page.orientation}`} style={worksheetStyle}><h2 className="preview-title">{material.title}</h2>{(material.subject || material.topic || material.audience) && <p className="preview-meta">{[material.subject, material.topic, material.audience].filter(Boolean).join(' · ')}</p>}{page.blocks.map((block, blockIndex) => <CanvasBlock key={block.id} block={block} index={blockIndex} selected={false} preview stickers={stickers} onSelect={() => undefined} onMove={() => undefined}/>)}<span className="paper-page-number">{index + 1}</span></article>)}</div></main>
 }

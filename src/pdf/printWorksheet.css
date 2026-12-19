@@ -1,0 +1,80 @@
+/* Lay out at the printable A4 width even before the print dialog opens. */
+.worksheet-print {
+  position: fixed;
+  left: -400mm;
+  top: 0;
+  pointer-events: none;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+.worksheet-print :is(.preview-screen, .preview-pages) {
+  display: block;
+  width: auto;
+  height: auto;
+  padding: 0;
+  margin: 0;
+  overflow: visible;
+  scrollbar-gutter: auto;
+  background: none;
+}
+.worksheet-print :is(.preview-top, .paper-page-number, .canvas-image-placeholder) {
+  display: none;
+}
+.worksheet-print .worksheet-paper.preview-paper {
+  width: 186mm;
+  min-height: 272mm;
+  aspect-ratio: auto;
+  padding: 5mm;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  overflow-wrap: anywhere;
+}
+.worksheet-print .worksheet-paper.landscape {
+  width: 273mm;
+  min-height: 185mm;
+}
+.worksheet-print .worksheet-paper + .worksheet-paper {
+  break-before: page;
+}
+.worksheet-print :is(.canvas-block, .formula-view, .matching-card, .canvas-options > span, .sequence-preview li) {
+  break-inside: avoid;
+}
+.worksheet-print :is(.preview-title, .preview-meta, .kind-heading, .canvas-question) {
+  break-after: avoid;
+}
+.worksheet-print :is(.canvas-text, .canvas-question, .canvas-options > span, .sequence-preview-text) {
+  font-size: 14px;
+}
+.worksheet-print .canvas-formula {
+  overflow: visible;
+}
+.worksheet-print .formula-view {
+  overflow-wrap: normal;
+}
+@media print {
+  html:has(.worksheet-print), body:has(> .worksheet-print) {
+    display: block;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    background: white;
+  }
+  body:has(> .worksheet-print) > :not(.worksheet-print) {
+    display: none !important;
+  }
+  /* Repeat the theme background on automatic continuation pages. */
+  .worksheet-print::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background: var(--ws-page-bg);
+  }
+  .worksheet-print {
+    position: static;
+  }
+}
