@@ -16,11 +16,31 @@ MathfieldElement.strings = { ru: {
 } }
 MathfieldElement.locale = 'ru'
 
+// Shared documents can come from another author. Keep only math layout markup.
+function sharedMarkup(html: string) {
+  const template = document.createElement('template')
+  template.innerHTML = html
+  for (const element of template.content.querySelectorAll('*')) {
+    if (!['span', 'svg', 'path', 'line', 'rect', 'g', 'br'].includes(element.localName)) {
+      element.replaceWith(element.textContent ?? '')
+      continue
+    }
+    for (const attr of Array.from(element.attributes)) {
+      if (!/^(class|style|width|height|viewBox|preserveAspectRatio|d|fill|stroke|stroke-width|x[12]?|y[12]?|transform)$/.test(attr.name)
+        || /url\s*\(|\\|\/\*|position\s*:\s*(fixed|sticky)/i.test(attr.value)) {
+        element.removeAttribute(attr.name)
+      }
+    }
+  }
+  return template.innerHTML
+}
+
 export const FormulaView = memo(function FormulaView({ latex, inline = false }: { latex: string; inline?: boolean }) {
   if (!latex) return null
   let html: string
   try {
     html = convertLatexToMarkup(latex, { defaultMode: inline ? 'inline-math' : 'math' })
+    if (new URLSearchParams(location.search).has('activity')) html = sharedMarkup(html)
   } catch {
     return 'Ошибка в формуле'
   }
@@ -60,7 +80,7 @@ export function FormulaEditor({ value, onChange }: FormulaProps) {
 
 const marker = /⟦ƒ\d+⟧/g
 
-export function FormulaText({ block }: { block: MaterialBlock }) {
+export function FormulaText({ block }: { block: Pick<MaterialBlock, 'content' | 'formulas'> }) {
   if (!block.formulas) return block.content
   return block.content.split(/(⟦ƒ\d+⟧)/g).map((part, index) =>
     block.formulas?.[part] !== undefined && index % 2 === 1
@@ -68,8 +88,9 @@ export function FormulaText({ block }: { block: MaterialBlock }) {
       : part)
 }
 
-export function TextWithFormulas({ block, question, onChange }: {
-  block: MaterialBlock
+export function TextWithFormulas({ block, question, label, onChange }: {
+  block: Pick<MaterialBlock, 'content' | 'formulas'>
+  label?: string
   question: boolean
   onChange: (updates: Partial<MaterialBlock>, typing?: boolean) => void
 }) {
@@ -100,7 +121,7 @@ export function TextWithFormulas({ block, question, onChange }: {
   }
 
   return <>
-    <label className="field-label">{question ? 'Формулировка задания' : 'Текст'}
+    <label className="field-label">{label ?? (question ? 'Формулировка задания' : 'Текст')}
       <textarea ref={text} rows={question ? 4 : 5} value={content} onChange={event => onChange({ content: event.target.value })}/>
     </label>
     <div className="formula-tools">

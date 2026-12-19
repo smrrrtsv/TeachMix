@@ -1,4 +1,4 @@
-export type Format = { id: string; title: string; description: string; color: string; illustration: 'worksheet' | 'cards' | 'quiz' | 'interactive' }
+export type Format = { id: Format["illustration"]; title: string; description: string; color: string; illustration: 'worksheet' | 'cards' | 'quiz' | 'interactive' }
 
 export const formats: Format[] = [
   { id: 'worksheet', title: 'Рабочий лист', description: 'Задания и упражнения для ваших уроков', color: 'lilac', illustration: 'worksheet' },

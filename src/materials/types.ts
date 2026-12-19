@@ -56,20 +56,23 @@ export type WorksheetThemeColors = {
 }
 export type WorksheetThemeOverrides = Partial<WorksheetThemeColors>
 
-export type WorksheetMaterial = {
+export type MaterialMeta = {
   id: string
   title: string
-  type: 'worksheet'
   subject: string
   topic: string
   audience: string
+  createdAt: string
+  updatedAt: string
+  schemaVersion: 1
+}
+
+export type WorksheetMaterial = MaterialMeta & {
+  type: 'worksheet'
   page: { format: 'A4'; orientation: PageOrientation }
   theme: string
   themeOverrides?: WorksheetThemeOverrides
   pages: WorksheetPage[]
-  createdAt: string
-  updatedAt: string
-  schemaVersion: 1
 }
 
 export const questionKinds: { kind: QuestionKind; label: string; description: string }[] = [

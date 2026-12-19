@@ -1,0 +1,172 @@
+.activity {
+  max-width: 980px;
+  margin: auto;
+  padding: 0 24px 80px;
+  color: var(--navy);
+  overflow-wrap: anywhere;
+}
+.activity .panel,
+.activity .act-bar {
+  padding: 26px;
+  margin: 18px 0;
+  border-radius: 20px;
+  border: 1px solid var(--line-blue);
+  background: white;
+  box-shadow: 0 8px 26px rgb(23 37 84 / 5%);
+}
+.activity .act-bar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  padding: 10px 20px;
+  border-color: var(--line-pink);
+}
+.activity fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.activity .act-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+  font-size: 14px;
+}
+.activity .act-row > strong {
+  margin-right: auto;
+  font-size: 18px;
+}
+.activity button,
+.activity a {
+  font: 600 14px var(--font-display);
+  padding: 9px 14px;
+  background: var(--sky-wash);
+  color: var(--navy);
+  border: 1px solid var(--line-blue);
+  border-radius: 11px;
+  cursor: pointer;
+  text-decoration: none;
+}
+.activity button:enabled:hover,
+.activity a:hover {
+  background: var(--sky);
+}
+.activity button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.activity button.accent {
+  background: var(--pink);
+  color: white;
+  border-color: transparent;
+}
+.activity button.accent:enabled:hover {
+  background: var(--pink-hover);
+}
+.activity label {
+  display: block;
+  flex: 1;
+  font-size: 14px;
+  font-weight: 600;
+  margin: 12px 0;
+}
+.activity :is(textarea, input:not([type='checkbox'], [type='radio']), select) {
+  display: block;
+  font-weight: 400;
+  line-height: 1.5;
+  font-family: inherit;
+  font-size: 16px;
+  color: inherit;
+  width: 100%;
+  margin: 6px 0;
+  padding: 10px 12px;
+  border: 1px solid #cdddf4;
+  border-radius: 10px;
+  background: white;
+  resize: vertical;
+}
+.activity textarea {
+  height: 88px;
+}
+.activity .option-edit textarea {
+  height: 56px;
+}
+.activity .option-edit,
+.activity .choice,
+.activity .feedback {
+  padding: 12px 20px;
+  border-radius: 14px;
+  background: var(--sky-wash);
+  margin: 14px 0;
+}
+.activity .option-edit .act-row {
+  margin: 0;
+}
+.activity small {
+  display: block;
+  font-size: 14px;
+  color: var(--muted);
+  margin: 10px 0;
+  font-weight: 400;
+}
+.activity .sides,
+.activity-paper .print-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.activity [role='alert'] {
+  color: #a11654;
+}
+.activity progress {
+  width: 100%;
+  accent-color: var(--pink);
+}
+.activity input {
+  accent-color: var(--pink);
+}
+.activity .choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  font-size: 17px;
+}
+.activity .flip {
+  width: 100%;
+  min-height: 320px;
+  display: grid;
+  place-items: center;
+  gap: 16px;
+  font-size: 28px;
+  background: var(--pink-wash);
+  margin: 20px 0;
+}
+.activity :is(.flip, h2, h3, .choice, .feedback),
+.activity-paper {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.activity .solution + .solution:before {
+  content: ', ';
+}
+.activity article {
+  border-top: 1px solid var(--line-blue);
+  margin-top: 24px;
+}
+.activity-paper article {
+  break-inside: avoid;
+  padding: 14px 0;
+  border-bottom: 1px dashed #8596b2;
+}
+.activity-paper .print-pair {
+  gap: 0;
+}
+.activity-paper .print-pair div {
+  padding: 18px;
+  border: 1px dashed #8596b2;
+  min-height: 40mm;
+}

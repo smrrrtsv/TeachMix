@@ -1,13 +1,13 @@
 import { client } from '../lib/supabase'
 import { database } from './database'
-import type { WorksheetMaterial } from './types'
+import type { Material } from './activity'
 
-function fields(doc: WorksheetMaterial) {
+function fields(doc: Material) {
   return { title: doc.title, subject: doc.subject, format: doc.type, content: doc, updated_at: doc.updatedAt }
 }
 
 export async function listMaterials(owner: string) {
-  const docs: WorksheetMaterial[] = []
+  const docs: Material[] = []
   const imported = new Set<string>()
   for (;;) {
     const { data, error } = await client().from('materials').select('content,local_id')
@@ -16,20 +16,20 @@ export async function listMaterials(owner: string) {
     if (error) throw error
     if (!data.length) return { docs, imported }
     for (const row of data) {
-      docs.push(row.content as WorksheetMaterial)
+      docs.push(row.content as Material)
       if (row.local_id) imported.add(row.local_id)
     }
   }
 }
 
-export async function createMaterial(owner: string, doc: WorksheetMaterial) {
+export async function createMaterial(owner: string, doc: Material) {
   const { error } = await client().from('materials').insert({
     ...fields(doc), owner_id: owner, id: doc.id, created_at: doc.createdAt,
   })
   if (error) throw error
 }
 
-export async function updateMaterial(owner: string, doc: WorksheetMaterial) {
+export async function updateMaterial(owner: string, doc: Material) {
   const { error } = await client().from('materials').update(fields(doc))
     .eq('owner_id', owner).eq('id', doc.id).select('id').single()
   if (error) throw error

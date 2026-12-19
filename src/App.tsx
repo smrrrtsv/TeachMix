@@ -1,3 +1,6 @@
+import { ActivityEditor } from './components/ActivityEditor'
+import { Student } from './components/Player'
+import { createActivity } from './materials/activity'
 import { useEffect, useRef, useState } from 'react'
 import { AppHeader } from './components/AppHeader'
 import { CreateWizard } from './components/CreateWizard'
@@ -11,7 +14,7 @@ import type { User } from '@supabase/supabase-js'
 import { supabase } from './lib/supabase'
 import { Login, Profile } from './components/Account'
 import * as cloud from './materials/cloud'
-import type { WorksheetMaterial } from './materials/types'
+import type { Material } from './materials/activity'
 import './App.css'
 
 const sections: Record<Exclude<Section, 'home' | 'materials' | 'profile'>, { title: string; description: string }> = {
@@ -29,6 +32,8 @@ function App() {
     return () => data.subscription.unsubscribe()
   }, [])
   if (!supabase) return <main className="account-shell">Проверьте URL и публичный ключ Supabase в .env.local и перезапустите приложение.</main>
+  const token = new URLSearchParams(location.search).get('activity')
+  if (token !== null) return <Student token={token}/>
   if (user === undefined) return <main className="account-shell" role="status">Проверяем вход…</main>
   return user ? <Workspace key={user.id} user={user}/> : <Login/>
 }
@@ -39,8 +44,8 @@ function Workspace({ user }: { user: User }) {
   const [mode, setMode] = useState<WorkspaceMode>('app')
   const [isFormatPickerOpen, setIsFormatPickerOpen] = useState(false)
   const [search, setSearch] = useState('')
-  const [materials, setMaterials] = useState<WorksheetMaterial[]>([])
-  const [currentMaterial, setCurrentMaterial] = useState<WorksheetMaterial | null>(null)
+  const [materials, setMaterials] = useState<Material[]>([])
+  const [currentMaterial, setCurrentMaterial] = useState<Material | null>(null)
   const [storageError, setStorageError] = useState('')
   const [wizardError, setWizardError] = useState('')
   const returnSection = useRef<Section>('home')
@@ -50,12 +55,19 @@ function Workspace({ user }: { user: User }) {
   const [notice, setNotice] = useState('')
   const [retry, setRetry] = useState(0)
   const queue = useRef(Promise.resolve())
+  const creating = useRef(false)
 
   useEffect(() => {
     let active = true
     void cloud.listMaterials(owner).then(({ docs, imported }) => {
       if (!active) return
       setMaterials(docs)
+      const restored = docs.find(doc => doc.id === sessionStorage.getItem('editor:'+owner))
+      if (restored && restored.type !== 'worksheet') {
+        returnSection.current = 'materials'
+        setCurrentMaterial(restored)
+        setMode('editor')
+      }
       setStorageError('')
       void cloud.pendingLocal(imported).then(keys => { if (active) setLocal(keys) })
         .catch(() => { if (active) setNotice('Не удалось проверить локальное хранилище.') })
@@ -79,15 +91,36 @@ function Workspace({ user }: { user: User }) {
 
   const openFormatPicker = () => { returnSection.current = activeSection; setIsFormatPickerOpen(true) }
   const openWorksheetWizard = () => { returnSection.current = activeSection; setIsFormatPickerOpen(false); setWizardError(''); setMode('wizard') }
-  const createMaterial = async (material: WorksheetMaterial) => {
+  const createMaterial = async (material: Material) => {
+    if (creating.current) return
+    creating.current = true
     try {
       await cloud.createMaterial(owner, material)
       setMaterials(current => [material, ...current])
       setCurrentMaterial(material); setWizardError(''); setIsFormatPickerOpen(false); setMode('editor')
-    } catch { setWizardError('Не удалось создать лист в облаке. Проверьте соединение и повторите попытку.') }
+    } catch {
+      if (mode !== 'wizard') {
+        setIsFormatPickerOpen(false)
+        setNotice('Не удалось создать материал. Проверьте подключение и миграцию базы.')
+        return
+      }
+      setWizardError('Не удалось создать лист в облаке. Проверьте соединение и повторите попытку.')
+    } finally {
+      creating.current = false
+    }
   }
 
-  const persistMaterial = (material: WorksheetMaterial) => {
+  const choose = (type: Material['type']) => {
+    returnSection.current = activeSection
+    if (type === 'worksheet') openWorksheetWizard()
+    else void createMaterial(createActivity(type))
+  }
+  const copy = (doc: Material) => {
+    returnSection.current = activeSection
+    const now = new Date().toISOString()
+    void createMaterial({...doc, id: crypto.randomUUID(), title: doc.title + ' (копия)', createdAt: now, updatedAt: now})
+  }
+  const persistMaterial = (material: Material) => {
     const write = queue.current.then(async () => {
       await cloud.updateMaterial(owner, material)
       setMaterials(current => [material, ...current.filter(item => item.id !== material.id)])
@@ -99,12 +132,20 @@ function Workspace({ user }: { user: User }) {
     try {
       await cloud.removeMaterial(owner, materialId)
       setMaterials(current => current.filter(item => item.id !== materialId))
-    } catch { throw new Error('Не удалось удалить лист из облака. Повторите попытку.') }
+    } catch { throw new Error('Не удалось удалить материал из облака. Повторите попытку.') }
   }
-  const openMaterial = (material: WorksheetMaterial) => { returnSection.current = activeSection; setCurrentMaterial(material); setMode('editor') }
+  const openMaterial = (material: Material) => { returnSection.current = activeSection; setCurrentMaterial(material); setMode('editor') }
   const exitEditor = () => { setMode('app'); setActiveSection(returnSection.current); setCurrentMaterial(null) }
 
-  if (mode === 'editor' && currentMaterial) return <EditorScreen key={currentMaterial.id} initialMaterial={currentMaterial} onPersist={persistMaterial} onExit={exitEditor}/>
+  useEffect(() => {
+    if (loading || storageError) return
+    if (currentMaterial && currentMaterial.type !== 'worksheet') sessionStorage.setItem('editor:'+owner,currentMaterial.id)
+    else sessionStorage.removeItem('editor:'+owner)
+  }, [currentMaterial,owner,loading,storageError])
+
+  if (mode === 'editor' && currentMaterial) return currentMaterial.type !== 'worksheet'
+    ? <ActivityEditor initial={currentMaterial} onPersist={persistMaterial} onExit={exitEditor}/>
+    : <EditorScreen key={currentMaterial.id} initialMaterial={currentMaterial} onPersist={persistMaterial} onExit={exitEditor}/>
 
   return (
     <div className="app-shell">
@@ -117,10 +158,10 @@ function Workspace({ user }: { user: User }) {
           <button onClick={importDocuments}>Импортировать</button><button onClick={() => setLocal([])}>Позже</button>
         </div>}
         {notice && <p className="cloud-note" role="status">{notice}</p>}
-        {activeSection === 'home' ? <HomePage search={search} materials={materials} onCreate={openFormatPicker} onCreateWorksheet={openWorksheetWizard} onTemplates={() => setActiveSection('templates')} onOpenMaterial={openMaterial}/> : activeSection === 'materials' ? <MaterialsPage materials={materials} onCreate={openFormatPicker} onOpen={openMaterial} onDelete={deleteMaterial}/> : <SimplePage {...sections[activeSection]}/>}
+        {activeSection === 'home' ? <HomePage search={search} materials={materials} onCreate={openFormatPicker} onFormat={choose} onTemplates={() => setActiveSection('templates')} onOpenMaterial={openMaterial}/> : activeSection === 'materials' ? <MaterialsPage materials={materials} onCreate={openFormatPicker} onOpen={openMaterial} onCopy={copy} onDelete={deleteMaterial}/> : <SimplePage {...sections[activeSection]}/>}
         </>}
       </div>
-      {isFormatPickerOpen && <FormatPicker onClose={() => setIsFormatPickerOpen(false)} onSelectWorksheet={openWorksheetWizard}/>}
+      {isFormatPickerOpen && <FormatPicker onClose={() => setIsFormatPickerOpen(false)} onSelect={choose}/>}
       {mode === 'wizard' && <CreateWizard onCancel={() => { setMode('app'); setActiveSection(returnSection.current) }} onCreate={createMaterial} error={wizardError}/>}
     </div>
   )
