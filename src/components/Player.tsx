@@ -37,7 +37,7 @@ export function Student({ token }: { token: string }) {
         </p>
       </main>
     )
-  async function submit(answers: Answer[], step?: number) {
+  async function submit(answers: (Answer | null)[], step?: number) {
     const { data, error } = await client().rpc('submit_activity', {
       link: token,
       version_id: doc?.revision,
@@ -58,7 +58,7 @@ function Feedback({ q, result }: { q: Question; result: Result }) {
   return (
     <div className="feedback" role="status">
       <strong>
-        {result.ok ? 'Верно' : 'Неверно'} · {result.ok ? q.points : 0} из {q.points} балл.
+        {result.skipped ? 'Пропущено' : result.ok ? 'Верно' : 'Неверно'} · Баллы за вопрос: {result.ok ? q.points : 0} из {q.points}
       </strong>
       <p>
         Правильный ответ —{' '}
@@ -76,7 +76,7 @@ function Feedback({ q, result }: { q: Question; result: Result }) {
 }
 type Props =
   | { doc: Activity; submit?: never }
-  | { doc: Published; submit: (answers: Answer[], step?: number) => Promise<Result[]> }
+  | { doc: Published; submit: (answers: (Answer | null)[], step?: number) => Promise<Result[]> }
 export function Player(props: Props) {
   const { doc } = props
   const [index, go] = useState(0)
@@ -89,6 +89,7 @@ export function Player(props: Props) {
   const total = doc.items.length
   const item = doc.items[index]
   const practice = doc.type === 'interactive'
+  const allowSkip = doc.type === 'quiz' && doc.allowSkip === true
   const last = index === total - 1
   const checked = results[index]
   const answer = answers[index]
@@ -117,8 +118,15 @@ export function Player(props: Props) {
   )
   async function check() {
     if (doc.type === 'cards') return
-    const missing = practice ? index : doc.items.findIndex((_, i) => !filled(answers[i]))
-    if (missing >= 0 && !filled(answers[missing])) {
+    const submission = practice ? [answer] : doc.items.map((_, i) => filled(answers[i]) ? answers[i] : null)
+    const missing = practice ? index : submission.indexOf(null)
+    if (allowSkip && missing >= 0) {
+      const count = submission.filter(a => a === null).length
+      if (!window.confirm(`Пропущено вопросов: ${count}. За них вы получите 0 баллов. Завершить тест?`)) {
+        move(missing)
+        return
+      }
+    } else if (missing >= 0 && !filled(answers[missing])) {
       go(missing)
       setError('Сначала ответьте на это задание.')
       return
@@ -129,13 +137,13 @@ export function Player(props: Props) {
       let feedback: Result[]
       if (props.submit)
         feedback = await props.submit(
-          practice ? [answer] : doc.items.map((_, i) => answers[i]),
+          submission,
           practice ? index : undefined,
         )
       else if (props.doc.type !== 'cards')
         feedback = practice
           ? [grade(props.doc.items[index], answer)]
-          : props.doc.items.map((q, i) => grade(q, answers[i]))
+          : props.doc.items.map((q, i) => grade(q, submission[i]))
       else return
       setResults(practice ? [...results, ...feedback] : feedback)
       if (!practice) finish(true)
@@ -156,15 +164,15 @@ export function Player(props: Props) {
           {reset}
         </div>
         <h1>
-          {summary.earned} из {summary.max} балл.
+          Итоговый балл: {summary.earned} из {summary.max}
         </h1>
-        <p>Правильных ответов — {summary.percent}%</p>
+        <p>Набрано {summary.percent}% от максимального балла</p>
         {doc.items.map((q, i) => (
           <article key={q.id}>
             <h3>
               {i + 1}. <FormulaText block={q.front} />
             </h3>
-            <div>
+            {!results[i].skipped && <div>
               Ваш ответ —{' '}
               {typeof answers[i] === 'string'
                 ? answers[i]
@@ -173,7 +181,7 @@ export function Player(props: Props) {
                       <FormulaText block={q.options[n]} />
                     </span>
                   ))}
-            </div>
+            </div>}
             <Feedback q={q} result={results[i]} />
           </article>
         ))}
@@ -198,7 +206,7 @@ export function Player(props: Props) {
       ) : (
         <>
           <p>
-            {kinds[item.kind]} · {item.points} балл.
+            {kinds[item.kind]} · Баллы за вопрос: {item.points}
           </p>
           <h2>
             <FormulaText block={item.front} />
@@ -238,9 +246,14 @@ export function Player(props: Props) {
             Назад
           </button>
         )}
+        {allowSkip && filled(answer) && (
+          <button disabled={busy} onClick={() => enter(typeof answer === 'string' ? '' : [])}>
+            Очистить ответ
+          </button>
+        )}
         {!last && (!practice || checked) && (
           <button disabled={busy} onClick={() => move(index + 1)}>
-            Далее
+            {allowSkip && !filled(answer) ? 'Пропустить' : 'Далее'}
           </button>
         )}
         {doc.type === 'cards' ? (
@@ -261,7 +274,7 @@ export function Player(props: Props) {
   )
 }
 
-export function ActivityPaper({ doc }: { doc: Activity }) {
+export function ActivityPaper({ doc, includeKey = false }: { doc: Activity; includeKey?: boolean }) {
   return (
     <div className="worksheet-paper preview-paper activity-paper">
       <h1>{doc.title}</h1>
@@ -282,7 +295,7 @@ export function ActivityPaper({ doc }: { doc: Activity }) {
                 {i + 1}. <FormulaText block={q.front} />
               </strong>
               <p>
-                {kinds[q.kind]} · {q.points} балл.
+                {kinds[q.kind]} · Баллы за вопрос: {q.points}
               </p>
               {q.kind === 'short'
                 ? '_______________________________________'
@@ -295,6 +308,22 @@ export function ActivityPaper({ doc }: { doc: Activity }) {
           )}
         </article>
       ))}
+      {includeKey && doc.type === 'quiz' && (
+        <section style={{ breakBefore: 'page' }}>
+          <h1>Ключ к тесту</h1>
+          <h2>{doc.title}</h2>
+          <strong>Максимальный балл: {doc.items.reduce((sum, q) => sum + q.points, 0)}</strong>
+          {doc.items.map((q, i) => (
+            <article key={q.id}>
+              <strong>Вопрос {i + 1} · Максимальный балл: {q.points}</strong>
+              {typeof q.correct === 'string' ? <p>{q.correct}</p> : q.correct.map(n => (
+                <p key={n}>Вариант {n + 1}. <FormulaText block={q.options[n]} /></p>
+              ))}
+              {q.explanation && <p>Пояснение: {q.explanation}</p>}
+            </article>
+          ))}
+        </section>
+      )}
     </div>
   )
 }

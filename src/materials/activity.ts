@@ -11,11 +11,12 @@ export type Question = {
 }
 export type Key = { correct: Answer; explanation: string }
 export type Task = Question & Key
+type Questions<T> = { items: T[] } & ({ type: 'quiz'; allowSkip?: boolean } | { type: 'interactive' })
 export type Activity = MaterialMeta &
-  ({ type: 'cards'; items: Card[] } | { type: 'quiz' | 'interactive'; items: Task[] })
+  ({ type: 'cards'; items: Card[] } | Questions<Task>)
 export type Material = WorksheetMaterial | Activity
 export type Published = { title: string } & (
-  { type: 'cards'; items: Card[] } | { type: 'quiz' | 'interactive'; items: Question[] }
+  { type: 'cards'; items: Card[] } | Questions<Question>
 )
 export const names = { worksheet: 'Рабочий лист', cards: 'Карточки', quiz: 'Тест', interactive: 'Тренажёр' }
 export const kinds = { single: 'Один ответ', multiple: 'Несколько ответов', short: 'Краткий ответ' }
@@ -51,21 +52,19 @@ export function select(kind: Question['kind'], answer: Answer, index: number) {
   if (kind === 'single' || typeof answer === 'string') return [index]
   return answer.includes(index) ? answer.filter((i) => i !== index) : [...answer, index]
 }
-export function grade(q: Task, a: Answer) {
+export function grade(q: Task, a: Answer | null) {
   const c = q.correct
   const ok =
     typeof c === 'string'
       ? typeof a === 'string' && normalize(c) === normalize(a)
       : Array.isArray(a) && a.length === c.length && c.every((i) => a.includes(i))
-  return { ok, correct: c, explanation: q.explanation }
+  return { ok, skipped: a === null, correct: c, explanation: q.explanation }
 }
 export type Result = ReturnType<typeof grade>
 export function score(items: Question[], results: Result[]) {
-  return {
-    earned: items.reduce((n, q, i) => n + (results[i].ok ? q.points : 0), 0),
-    max: items.reduce((n, q) => n + q.points, 0),
-    percent: Math.round((100 * results.filter((r) => r.ok).length) / items.length),
-  }
+  const earned = items.reduce((n, q, i) => n + (results[i].ok ? q.points : 0), 0)
+  const max = items.reduce((n, q) => n + q.points, 0)
+  return { earned, max, percent: max ? Math.round(100 * earned / max) : 0 }
 }
 function visible(r: Rich) {
   return normalize(r.content.replace(/⟦ƒ\d+⟧/g, (k) => r.formulas?.[k] || ''))

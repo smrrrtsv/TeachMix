@@ -121,6 +121,7 @@ type Props = { initial: Activity; onPersist: (doc: Activity) => Promise<void>; o
 export function ActivityEditor({ initial, onPersist, onExit }: Props) {
   const history = useHistory(initial)
   const doc = history.value
+  const [includeKey, setIncludeKey] = useState(false)
   const [preview, setPreview] = useState(false)
   const [busy, setBusy] = useState(false)
   const [state, setState] = useState<'saved' | 'dirty' | 'saving' | 'error'>('saved')
@@ -259,11 +260,17 @@ export function ActivityEditor({ initial, onPersist, onExit }: Props) {
           <button disabled={busy || !!issue} onClick={() => setPreview(!preview)}>
             {preview ? 'К редактору' : 'Просмотр'}
           </button>
+          {doc.type === 'quiz' && (
+            <label style={{ flex: '0 1 235px', margin: 0 }}>
+              <input type="checkbox" checked={includeKey} disabled={busy}
+                onChange={e => setIncludeKey(e.target.checked)} /> Добавить лист с правильными ответами
+            </label>
+          )}
           <button
-            disabled={busy || !doc.items.length}
+            disabled={busy || !doc.items.length || (includeKey && !!issue)}
             onClick={() =>
               run(() =>
-                printWorksheet({ format: 'A4', orientation: 'portrait' }, <ActivityPaper doc={doc} />),
+                printWorksheet({ format: 'A4', orientation: 'portrait' }, <ActivityPaper doc={doc} includeKey={includeKey} />),
               )
             }
           >
@@ -297,6 +304,12 @@ export function ActivityEditor({ initial, onPersist, onExit }: Props) {
                 <input value={doc.subject} onChange={(e) => change({ ...doc, subject: e.target.value })} />
               </label>
             </div>
+            {doc.type === 'quiz' && (
+              <label>
+                <input type="checkbox" checked={doc.allowSkip === true}
+                  onChange={e => change({ ...doc, allowSkip: e.target.checked })} /> Разрешить пропуск вопросов
+              </label>
+            )}
             {issue && <p role="alert">{issue}</p>}
             <div className="act-row">
               <button className="accent" disabled={!!issue} onClick={() => run(() => manage('publish'))}>

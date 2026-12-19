@@ -1,0 +1,94 @@
+.paper-stage, .preview-pages { counter-reset: sheet; }
+.preview-pages { grid-template-columns: minmax(0, 1fr); }
+.paper-viewport {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  flex: none;
+  overflow: clip;
+}
+.worksheet-paper.paged-paper {
+  --w: 210mm;
+  --h: 297mm;
+  --gap: 20px;
+  --margin: 17mm;
+  width: var(--w);
+  min-height: 0;
+  padding: var(--margin);
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  overflow-wrap: anywhere;
+  transform-origin: top left;
+}
+.paged-paper.landscape { --w: 297mm; --h: 210mm; }
+.paper-frames, .paper-decorations {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  pointer-events: none;
+}
+.paper-decorations { inset: var(--margin); height: calc(var(--h) - 2 * var(--margin)); }
+.paper-decorations > * { pointer-events: auto; }
+.paper-frame {
+  position: relative;
+  width: var(--w);
+  height: var(--h);
+  flex: none;
+  background: var(--ws-page-bg);
+  box-shadow: inset 0 0 0 1px var(--ws-border);
+  counter-increment: sheet;
+}
+.preview-pages .paper-page-number::after { content: counter(sheet); }
+/* Native fragmentation keeps text lines, math and image boxes intact. */
+.paper-flow {
+  position: relative;
+  column-count: 1;
+  column-fill: auto;
+  column-height: calc(var(--h) - 2 * var(--margin));
+  column-wrap: wrap;
+  gap: calc(2 * var(--margin) + var(--gap));
+}
+@supports not (column-wrap: wrap) {
+  .paper-viewport { overflow-x: auto; }
+  .paper-frames { flex-direction: row; }
+  .paper-flow { height: calc(var(--h) - 2 * var(--margin)); }
+}
+.paged-paper .canvas-block:not(.placed-decoration) {
+  padding: 9px 5px;
+  margin-bottom: 8px;
+  break-inside: avoid;
+}
+.paged-paper :is(.canvas-question, .canvas-text, .canvas-options > span, .sequence-preview-text) { font-size: 14px; }
+.paged-paper .sequence-preview { gap: 7px; }
+.paged-paper .sequence-preview li { grid-template-columns: 30px minmax(0,1fr) 16px; gap: 10px; padding: 8px 10px; }
+.paged-paper .canvas-formula { overflow: visible; }
+.paged-paper .matching-columns { column-gap: 36px; }
+.paged-paper .matching-card { grid-template-columns: 25px minmax(0,1fr); gap: 8px; padding: 9px 8px; font-size: 10px; }
+.paged-paper .matching-marker { width: 23px; height: 23px; }
+.paged-paper :is(.preview-title,.preview-meta,.kind-heading,.canvas-question) { break-after: avoid; }
+.paged-paper :is(.canvas-options > span,.matching-card,.sequence-preview li,.formula-view) { break-inside: avoid; }
+.paged-paper .paper-empty { min-height: 100mm; }
+.paper-flow .block-controls {
+  position: absolute;
+  top: 0;
+  left: -60px;
+  right: -60px;
+  pointer-events: none;
+  gap: 2px;
+  z-index: 1;
+}
+.paper-flow .block-controls span { display: none; }
+.paper-flow .block-controls button { width: 26px; height: 24px; pointer-events: auto; }
+.paper-flow .block-controls button:last-child { margin-left: auto; }
+.paper-flow :is(.kind-grid-field,.kind-lined-field) > svg { display: block; break-inside: avoid; }
+.paper-flow :is(.kind-grid-field,.kind-lined-field) .canvas-question { margin-bottom: 5px; }
+.worksheet-print .paper-viewport { overflow: visible; }
+.paper-viewport .paged-paper { margin-inline: auto; }
+.worksheet-print .paper-viewport + .paper-viewport { break-before: page; }
+.worksheet-print .paged-paper { width: auto; padding: 0; background: var(--ws-page-bg); }
+.worksheet-print .paper-frames { display: none; }
+.worksheet-print .paper-flow { columns: auto; column-height: auto; height: auto; }
+.worksheet-print .paper-decorations { inset: 0; height: calc(var(--h) - 2 * var(--margin)); }

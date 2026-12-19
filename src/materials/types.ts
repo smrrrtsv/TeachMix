@@ -8,7 +8,12 @@ export type QuestionKind =
   | 'drag-drop'
   | 'long-answer'
 
-export type BlockKind = 'heading' | 'text' | 'formula' | 'image' | 'decoration' | 'divider' | QuestionKind
+export const writingFields = [
+  { kind: 'grid-field', label: 'Поле в клетку' },
+  { kind: 'lined-field', label: 'Поле в линейку' },
+] as const
+
+export type BlockKind = typeof writingFields[number]['kind'] | 'heading' | 'text' | 'formula' | 'image' | 'decoration' | 'divider' | QuestionKind
 export type PageOrientation = 'portrait' | 'landscape'
 
 export type ChoiceOption = { id: string; text: string }
@@ -27,6 +32,11 @@ export type MaterialBlock = {
   pairs?: MatchPair[]
   sequenceItems?: string[]
   dragItems?: string[]
+  rows?: number
+  spacingMm?: number
+  lineColor?: string
+  lineWidthMm?: number
+  hideTitle?: boolean
   imageDataUrl?: string
   decorationId?: DecorationId
   stickerId?: string
@@ -91,6 +101,11 @@ export function createId() {
 }
 
 export function createBlock(kind: BlockKind): MaterialBlock {
+  if (kind === 'grid-field' || kind === 'lined-field') {
+    const grid = kind === 'grid-field'
+    return { id: createId(), kind, content: '', title: grid ? 'Решение' : 'Ответ',
+      rows: 8, spacingMm: grid ? 5 : 8, lineColor: '#a6c5de', lineWidthMm: 0.2 }
+  }
   const task = questionKinds.find((item) => item.kind === kind)
   const base: MaterialBlock = { id: createId(), kind, title: task?.label ?? labelForBlock(kind), content: task ? 'Добавьте текст задания и поясните, что нужно сделать.' : defaultBlockText(kind) }
   if (kind === 'single-choice' || kind === 'multiple-choice') {
@@ -108,7 +123,7 @@ export function createBlock(kind: BlockKind): MaterialBlock {
 
 export function labelForBlock(kind: BlockKind) {
   const basicLabels: Partial<Record<BlockKind, string>> = { formula: 'Формула', heading: 'Заголовок', text: 'Текстовый блок', image: 'Изображение', decoration: 'Украшения', divider: 'Разделитель' }
-  return questionKinds.find((item) => item.kind === kind)?.label ?? basicLabels[kind] ?? 'Элемент'
+  return writingFields.find(item => item.kind === kind)?.label ?? questionKinds.find((item) => item.kind === kind)?.label ?? basicLabels[kind] ?? 'Элемент'
 }
 
 export function shuffleMatchingRightColumn(blockId: string, pairs: MatchPair[]) {

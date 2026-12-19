@@ -31,7 +31,7 @@
   box-shadow: none;
   overflow-wrap: anywhere;
 }
-.worksheet-print .worksheet-paper.landscape {
+.worksheet-print .worksheet-paper.preview-paper.landscape {
   width: 273mm;
   min-height: 185mm;
 }
