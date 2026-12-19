@@ -17,8 +17,7 @@ import * as cloud from './materials/cloud'
 import type { Material } from './materials/activity'
 import './App.css'
 
-const sections: Record<Exclude<Section, 'home' | 'materials' | 'profile'>, { title: string; description: string }> = {
-  templates: { title: 'Шаблоны', description: 'Готовые основы для уроков появятся здесь. Раздел пока готовится к запуску.' },
+const sections = {
   import: { title: 'Импорт PDF', description: 'Импорт и преобразование PDF пока в разработке. Ваши файлы пока не загружаются.' },
 }
 
@@ -115,10 +114,16 @@ function Workspace({ user }: { user: User }) {
     if (type === 'worksheet') openWorksheetWizard()
     else void createMaterial(createActivity(type))
   }
-  const copy = (doc: Material) => {
-    returnSection.current = activeSection
-    const now = new Date().toISOString()
-    void createMaterial({...doc, id: crypto.randomUUID(), title: doc.title + ' (копия)', createdAt: now, updatedAt: now})
+  const openCopy = (material: Material) => {
+    setMaterials(current => [material, ...current])
+    setCurrentMaterial(material)
+    returnSection.current = 'materials'
+    setSearch('')
+    setMode('editor')
+  }
+  const navigate = (section: Section) => {
+    if (section !== activeSection) setSearch('')
+    setActiveSection(section)
   }
   const persistMaterial = (material: Material) => {
     const write = queue.current.then(async () => {
@@ -149,7 +154,7 @@ function Workspace({ user }: { user: User }) {
 
   return (
     <div className="app-shell">
-      <Sidebar activeSection={activeSection} onNavigate={setActiveSection}/>
+      <Sidebar activeSection={activeSection} onNavigate={navigate}/>
       <div className="app-main">
         <AppHeader section={activeSection} search={search} onSearchChange={setSearch}/>
         {activeSection === 'profile' ? <Profile user={user}/> : loading ? <p className="cloud-note" role="status">Загружаем материалы…</p> : <>
@@ -158,7 +163,10 @@ function Workspace({ user }: { user: User }) {
           <button onClick={importDocuments}>Импортировать</button><button onClick={() => setLocal([])}>Позже</button>
         </div>}
         {notice && <p className="cloud-note" role="status">{notice}</p>}
-        {activeSection === 'home' ? <HomePage search={search} materials={materials} onCreate={openFormatPicker} onFormat={choose} onTemplates={() => setActiveSection('templates')} onOpenMaterial={openMaterial}/> : activeSection === 'materials' ? <MaterialsPage materials={materials} onCreate={openFormatPicker} onOpen={openMaterial} onCopy={copy} onDelete={deleteMaterial}/> : <SimplePage {...sections[activeSection]}/>}
+        {activeSection === 'home' ? <HomePage search={search} materials={materials} onCreate={openFormatPicker} onFormat={choose} onTemplates={() => navigate('templates')} onOpenMaterial={openMaterial}/> : activeSection === 'import' ? <SimplePage {...sections.import}/> :
+          <MaterialsPage key={activeSection} section={activeSection} owner={owner} search={search}
+            onReset={() => setSearch('')} materials={materials} onCreate={openFormatPicker} onOpen={openMaterial}
+            onCopy={openCopy} onRename={persistMaterial} onDelete={deleteMaterial}/>}
         </>}
       </div>
       {isFormatPickerOpen && <FormatPicker onClose={() => setIsFormatPickerOpen(false)} onSelect={choose}/>}

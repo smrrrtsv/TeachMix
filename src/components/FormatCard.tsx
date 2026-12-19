@@ -1,7 +1,7 @@
 import { Icon } from './Icon'
 import type { Format } from './formats'
 
-function Illustration({ type }: { type: Format['illustration'] }) {
+export function Illustration({ type }: { type: Format['illustration'] }) {
   if (type === 'worksheet') return <div className="paper-art"><span className="paper-line wide"/><span className="paper-line"/><span className="paper-line short"/><div className="paper-check">✓</div><span className="paper-line"/></div>
   if (type === 'cards') return <div className="cards-art"><div className="mini-card back"/><div className="mini-card middle"><span/><span/></div><div className="mini-card front"><b>А</b><span/></div></div>
   if (type === 'quiz') return <div className="quiz-art"><span className="quiz-number">?</span><i>✓</i><i>✓</i><i/></div>

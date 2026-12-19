@@ -436,7 +436,7 @@ function matchingLetter(index: number) {
   return result
 }
 
-function PreviewCanvas({ material, stickers, worksheetStyle }: { material: WorksheetMaterial; stickers: StickerAsset[]; worksheetStyle: CSSProperties }) {
+export function PreviewCanvas({ material, stickers, worksheetStyle }: { material: WorksheetMaterial; stickers: StickerAsset[]; worksheetStyle: CSSProperties }) {
   const pages = useMemo(() => {
     const populatedPages = material.pages.filter((page) => page.blocks.length > 0)
     return populatedPages.length > 0 ? populatedPages : material.pages.slice(0, 1)

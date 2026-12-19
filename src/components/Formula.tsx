@@ -40,7 +40,7 @@ export const FormulaView = memo(function FormulaView({ latex, inline = false }: 
   let html: string
   try {
     html = convertLatexToMarkup(latex, { defaultMode: inline ? 'inline-math' : 'math' })
-    if (new URLSearchParams(location.search).has('activity')) html = sharedMarkup(html)
+    html = sharedMarkup(html)
   } catch {
     return 'Ошибка в формуле'
   }

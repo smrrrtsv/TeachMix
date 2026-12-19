@@ -1,10 +1,12 @@
 import { Icon, type IconName } from './Icon'
 
-export type Section = 'home' | 'materials' | 'templates' | 'import' | 'profile'
+export type Section = 'home' | 'materials' | 'library' | 'favorites' | 'templates' | 'import' | 'profile'
 
 const items: { id: Section; label: string; icon: IconName }[] = [
   { id: 'home', label: 'Главная', icon: 'home' },
   { id: 'materials', label: 'Мои материалы', icon: 'files' },
+  { id: 'library', label: 'Общая библиотека', icon: 'book' },
+  { id: 'favorites', label: 'Избранное', icon: 'sparkle' },
   { id: 'templates', label: 'Шаблоны', icon: 'grid' },
   { id: 'import', label: 'Импорт PDF', icon: 'upload' },
   { id: 'profile', label: 'Профиль', icon: 'leaf' },

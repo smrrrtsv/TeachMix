@@ -38,7 +38,7 @@ export function HomePage({ search, materials, onCreate, onFormat, onTemplates, o
         <section className="templates-card" aria-labelledby="templates-title">
           <div className="template-ornament" aria-hidden="true"><div className="template-swatch swatch-a">✿</div><div className="template-swatch swatch-b">Aa</div><div className="template-swatch swatch-c">✓</div></div>
           <span className="section-kicker">НЕМНОГО ВДОХНОВЕНИЯ</span><h2 id="templates-title">Шаблоны для лёгкого старта</h2><p>Подборки идей и заготовок помогут быстрее подготовиться к уроку.</p>
-          <button className="template-link" onClick={onTemplates}>Скоро появятся <Icon name="arrow"/></button><span className="template-badge"><Icon name="sparkle"/> Уже готовим</span>
+          <button className="template-link" onClick={onTemplates}>Открыть шаблоны <Icon name="arrow"/></button><span className="template-badge"><Icon name="sparkle"/> 8 шаблонов</span>
         </section>
       </div>
       <footer className="page-footer"><span><Icon name="leaf"/> Создано для тех, кто вдохновляет</span><span>Worksheet Studio <i>·</i> ранний доступ</span></footer>

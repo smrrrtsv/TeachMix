@@ -1,0 +1,54 @@
+.library-filters, .library-actions, .library-preview header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.library-filters { margin-bottom: 22px; }
+.library-filters select, .library-filters button, .library-actions button, .library-dialog input {
+  max-width: 240px;
+  padding: 9px 12px;
+  background: white;
+  border: 1px solid var(--line-blue);
+  border-radius: 9px;
+  font-size: 12px;
+  color: var(--navy);
+}
+.library-filters button, .library-actions button, .library-star { cursor: pointer; }
+.library button:disabled { opacity: .6; cursor: default; }
+.library .material-card { display: flex; flex-direction: column; cursor: default; gap: 12px; }
+.library .material-card-open { padding: 0; grid-template-columns: minmax(0,1fr); }
+.library .format-art { height: 83px; background: var(--pink-wash); margin-bottom: 12px; }
+.library .format-art:is(.cards,.interactive) { background: var(--sky-wash); }
+.library .format-art > div { scale: .8; }
+.library .material-card-type { font-size: 11px; color: var(--pink-hover); }
+.library .material-card strong { font-size: 15px; }
+.library .material-card-meta, .library .material-card-footer { font-size: 12px; }
+.library-star {
+  position: absolute;
+  right: 21px;
+  top: 21px;
+  background: white;
+  color: var(--navy);
+  border: 0;
+  border-radius: 50%;
+  font-size: 21px;
+  width: 32px;
+  height: 32px;
+}
+.library-star[aria-pressed=true], .library-star:hover { color: var(--pink-hover); }
+.library-actions { margin-top: auto; gap: 5px; }
+.library-actions button { padding: 6px 8px; font-size: 11px; display: flex; gap: 4px; align-items: center; }
+.library-actions svg { width: 13px; height: 13px; }
+.library-actions button:hover, .library-filters button:hover { border-color: var(--pink-soft); color: var(--pink-hover); }
+.library [role=alert] { color: #a62253; font-size: 13px; }
+.library dialog { margin: auto; color: var(--navy); }
+.library dialog::backdrop { background: rgb(25 36 67 / 40%); }
+.library-dialog input { width: 100%; max-width: none; }
+.library-dialog p { line-height: 1.6; font-size: 14px; overflow-wrap: anywhere; }
+.library-preview { width: min(94vw,1150px); height: 90vh; padding: 0 16px 16px; border: 0; border-radius: 16px; background: var(--sky-wash); }
+.library-preview header { position: sticky; top: 0; z-index: 5; justify-content: space-between; padding: 14px; background: var(--sky-wash); }
+.library-preview header button { margin: 0; }
+.library-preview .preview-top small { display: none; }
+.library-preview .preview-screen, .library-preview .preview-pages { overflow: visible; }
+.library-preview .activity-paper { margin: auto; height: auto; aspect-ratio: auto; overflow: visible; }
