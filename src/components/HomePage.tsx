@@ -1,47 +1,124 @@
-import { useMemo } from 'react'
 import { FormatCard } from './FormatCard'
 import { formats, type Format } from './formats'
-import { Icon } from './Icon'
+import { Icon, type IconName } from './Icon'
 import type { Material } from '../materials/activity'
+import { templates } from '../materials/templates'
+import './HomePage.css'
 
-export function HomePage({ search, materials, onCreate, onFormat, onTemplates, onOpenMaterial }: { search: string; materials: Material[]; onCreate: () => void; onFormat: (type: Format["id"]) => void; onTemplates: () => void; onOpenMaterial: (material: Material) => void }) {
-  const visibleFormats = useMemo(() => formats.filter((format) => `${format.title} ${format.description}`.toLowerCase().includes(search.trim().toLowerCase())), [search])
-  const selectFormat = (format: Format) => onFormat(format.id)
+const templateCount = templates.length
+const templatePlural = new Intl.PluralRules('ru').select(templateCount)
+const templateCountLabel = templatePlural === 'one'
+  ? 'готовый шаблон'
+  : templatePlural === 'few' ? 'готовых шаблона' : 'готовых шаблонов'
+
+type HomePageProps = {
+  search: string
+  materials: Material[]
+  onCreate: () => void
+  onFormat: (type: Format['id']) => void
+  onTemplates: () => void
+  onMaterials: () => void
+  onOpenMaterial: (material: Material) => void
+}
+
+const materialIcons: Record<Material['type'], IconName> = {
+  worksheet: 'files',
+  cards: 'grid',
+  quiz: 'book',
+  interactive: 'sparkle',
+}
+
+export function HomePage({ search, materials, onCreate, onFormat, onTemplates, onMaterials, onOpenMaterial }: HomePageProps) {
+  const query = search.trim().toLowerCase()
+  const visibleFormats = formats.filter((format) => `${format.title} ${format.description}`.toLowerCase().includes(query))
 
   return (
-    <main className="page-content">
-      <section className="welcome-panel" aria-labelledby="welcome-title">
-        <div className="welcome-copy">
-          <span className="eyebrow"><Icon name="sparkle"/> ВАШЕ ТВОРЧЕСКОЕ ПРОСТРАНСТВО</span>
-          <h1 id="welcome-title">Создавайте учебные<br className="desktop-break"/> материалы <em>с удовольствием</em></h1>
-          <p>Всё необходимое для разработки красивых и интерактивных заданий в одном месте</p>
-          <button className="primary-button" onClick={onCreate}><Icon name="plus"/> Создать материал</button>
-        </div>
-        <div className="welcome-illustration" aria-hidden="true">
-          <div className="hero-halo"/><span className="hero-sparkle spark-a">✳</span><span className="hero-sparkle spark-b">✦</span>
-          <div className="hero-sheet"><span className="hero-sheet-heading"/><span className="hero-sheet-line line-a"/><span className="hero-sheet-line line-b"/><span className="hero-sheet-line line-c"/><div className="hero-answer">✓</div><span className="hero-sheet-line line-d"/><div className="hero-flower">✿</div></div>
-          <div className="floating-note"><span>✦</span> идеи для урока</div><div className="floating-pencil"/>
-        </div>
-        <span className="hero-decoration deco-one"/><span className="hero-decoration deco-two"/>
+    <main className="home-page">
+      <section className="home-hero" aria-label="TeachMix">
+        <h1 className="home-hero-title">
+          <img
+            className="home-hero-image"
+            src={`${import.meta.env.BASE_URL}images/teachmix/teachmix-hero.webp`}
+            width={1672}
+            height={941}
+            alt="TeachMix. Миксуй идеи. Создавай уроки. Объёмная композиция из книг, учебного листа и карточек."
+          />
+        </h1>
+        <button type="button" className="primary-button home-create" onClick={onCreate}>
+          <Icon name="plus" /> Создать материал
+        </button>
       </section>
 
-      <section className="formats-section" aria-labelledby="formats-title">
-        <div className="section-heading"><div><span className="section-kicker">С ЧЕГО НАЧНЁМ?</span><h2 id="formats-title">Выберите формат</h2></div><span className="section-aside">Четыре способа увлечь класс <span>↗</span></span></div>
-        {visibleFormats.length ? <div className="format-grid">{visibleFormats.map((format) => <FormatCard key={format.id} format={format} onSelect={selectFormat}/>)}</div> : <p className="search-empty">Форматы по запросу «{search}» не найдены.</p>}
+      <section aria-labelledby="formats-title">
+        <h2 id="formats-title" className="home-heading">Выберите формат</h2>
+        {visibleFormats.length ? (
+          <div className="format-grid">
+            {visibleFormats.map((format) => (
+              <FormatCard key={format.id} format={format} onSelect={() => onFormat(format.id)} />
+            ))}
+          </div>
+        ) : <p className="home-search-empty" role="status">Форматы по запросу «{search}» не найдены.</p>}
       </section>
 
-      <div className="lower-grid">
+      <div className="home-collections">
         <section className="recent-section" aria-labelledby="recent-title">
-          <div className="lower-heading"><div><span className="section-kicker">ВАША КОЛЛЕКЦИЯ</span><h2 id="recent-title">Мои последние материалы</h2></div><button className="text-button" onClick={onCreate}>Создать <Icon name="plus"/></button></div>
-          {materials.length ? <div className="recent-materials">{materials.slice(0, 3).map((material) => <button key={material.id} className="recent-material" onClick={() => onOpenMaterial(material)}><span className="recent-material-icon"><Icon name="files"/></span><span><strong>{material.title || 'Без названия'}</strong><small>{material.subject || formats.find(f => f.id === material.type)?.title} · {new Date(material.updatedAt).toLocaleDateString('ru-RU')}</small></span><Icon name="chevron"/></button>)}</div> : <div className="empty-state"><div className="empty-art"><div className="empty-page"><span/><span/><span/></div><span className="empty-star">✦</span></div><div><h3>Здесь появятся ваши материалы</h3><p>Создайте первый учебный материал — и он будет всегда под рукой.</p><button className="text-button" onClick={onCreate}>Создать первый материал <Icon name="arrow"/></button></div></div>}
+          <div className="home-recent-heading">
+            <h2 id="recent-title" className="home-heading">Мои последние материалы</h2>
+            <button type="button" className="text-button" onClick={onMaterials}>Все материалы <Icon name="arrow" /></button>
+          </div>
+          {materials.length ? (
+            <ul className="home-recent-list">
+              {materials.slice(0, 3).map((material) => {
+                const format = formats.find(({ id }) => id === material.type)
+                const updated = new Date(material.updatedAt)
+                const details = [
+                  material.subject,
+                  format?.title,
+                  Number.isFinite(updated.getTime()) ? updated.toLocaleDateString('ru-RU') : '',
+                ].filter(Boolean).join(' · ')
+                return (
+                  <li key={material.id}>
+                    <button type="button" className="home-recent-item" onClick={() => onOpenMaterial(material)}>
+                      <span className={`home-material-icon ${material.type}`}>
+                        <Icon name={materialIcons[material.type] ?? 'files'} />
+                      </span>
+                      <span className="home-material-copy">
+                        <strong>{material.title || 'Без названия'}</strong>
+                        {details && <small>{details}</small>}
+                      </span>
+                      <Icon name="chevron" />
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          ) : (
+            <div className="empty-state">
+              <span className="home-material-icon" aria-hidden="true"><Icon name="files" /></span>
+              <div>
+                <h3>Здесь появятся ваши материалы</h3>
+                <p>Создайте первый учебный материал, чтобы вернуться к нему с главной.</p>
+                <button type="button" className="text-button" onClick={onCreate}>Создать первый материал <Icon name="arrow" /></button>
+              </div>
+            </div>
+          )}
         </section>
+
         <section className="templates-card" aria-labelledby="templates-title">
-          <div className="template-ornament" aria-hidden="true"><div className="template-swatch swatch-a">✿</div><div className="template-swatch swatch-b">Aa</div><div className="template-swatch swatch-c">✓</div></div>
-          <span className="section-kicker">НЕМНОГО ВДОХНОВЕНИЯ</span><h2 id="templates-title">Шаблоны для лёгкого старта</h2><p>Подборки идей и заготовок помогут быстрее подготовиться к уроку.</p>
-          <button className="template-link" onClick={onTemplates}>Открыть шаблоны <Icon name="arrow"/></button><span className="template-badge"><Icon name="sparkle"/> 8 шаблонов</span>
+          <div className="home-template-heading">
+            <h2 id="templates-title" className="home-heading">Шаблоны для лёгкого старта</h2>
+            <span className="home-template-icon" aria-hidden="true"><Icon name="sparkle" /></span>
+          </div>
+          <p>Выберите готовую основу и адаптируйте её к своему уроку.</p>
+          <button type="button" className="text-button" onClick={onTemplates}>Открыть шаблоны <Icon name="arrow" /></button>
+          <span className="home-template-count">{templateCount} {templateCountLabel}</span>
         </section>
       </div>
-      <footer className="page-footer"><span><Icon name="leaf"/> Создано для тех, кто вдохновляет</span><span>TeachMix <i>·</i> ранний доступ</span></footer>
+
+      <footer className="home-footer">
+        <span><Icon name="leaf" /> Создано для тех, кто вдохновляет</span>
+        <span>TeachMix</span>
+      </footer>
     </main>
   )
 }

@@ -8,10 +8,17 @@ export function Illustration({ type }: { type: Format['illustration'] }) {
   return <div className="interactive-art"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="orbit-core"><Icon name="sparkle"/></div><span className="orbit-dot dot-one"/><span className="orbit-dot dot-two"/></div>
 }
 
+const formatImages: Record<Format['id'], string> = {
+  worksheet: 'format-worksheet.webp',
+  cards: 'format-flashcards.webp',
+  quiz: 'format-quiz.webp',
+  interactive: 'format-trainer.webp',
+}
+
 export function FormatCard({ format, onSelect }: { format: Format; onSelect: (format: Format) => void }) {
   return (
-    <button className={`format-card ${format.color}`} onClick={() => onSelect(format)}>
-      <span className="format-art"><Illustration type={format.illustration}/><span className="format-arrow"><Icon name="arrow"/></span></span>
+    <button type="button" className="format-card" onClick={() => onSelect(format)}>
+      <img className="format-image" src={`${import.meta.env.BASE_URL}images/teachmix/${formatImages[format.id]}`} alt="" />
       <span className="format-title">{format.title}</span>
       <span className="format-description">{format.description}</span>
     </button>

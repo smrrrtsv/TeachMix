@@ -8,7 +8,6 @@ const items: { id: Section; label: string; icon: IconName }[] = [
   { id: 'library', label: 'Общая библиотека', icon: 'book' },
   { id: 'favorites', label: 'Избранное', icon: 'sparkle' },
   { id: 'templates', label: 'Шаблоны', icon: 'grid' },
-  { id: 'import', label: 'Импорт PDF', icon: 'upload' },
   { id: 'profile', label: 'Профиль', icon: 'leaf' },
 ]
 
@@ -26,12 +25,6 @@ export function Sidebar({ activeSection, onNavigate }: { activeSection: Section;
           </button>
         ))}
       </nav>
-      <div className="sidebar-bottom">
-        <div className="sidebar-note-icon"><Icon name="sparkle" /></div>
-        <p className="sidebar-note-title">Место для ваших идей</p>
-        <p className="sidebar-note-text">Создавайте материалы, которые вдохновляют учиться.</p>
-        <span className="sidebar-version">TeachMix <span>·</span> ранний доступ</span>
-      </div>
     </aside>
   )
 }
