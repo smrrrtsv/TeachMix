@@ -6,3 +6,14 @@ export const formats: Format[] = [
   { id: 'quiz', title: 'Тест или проверочная', description: 'Проверьте знания и закрепите материал', color: 'blue', illustration: 'quiz' },
   { id: 'interactive', title: 'Интерактивный тренажёр', description: 'Увлекательная практика в своём темпе', color: 'mint', illustration: 'interactive' },
 ]
+
+const formatImages: Record<Format['id'], string> = {
+  worksheet: 'format-worksheet.webp',
+  cards: 'format-flashcards.webp',
+  quiz: 'format-quiz.webp',
+  interactive: 'format-trainer.webp',
+}
+
+export function standardCover(type: Format['id']) {
+  return `${import.meta.env.BASE_URL}images/teachmix/${formatImages[type]}`
+}

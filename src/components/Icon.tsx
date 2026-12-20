@@ -1,6 +1,6 @@
 import type { SVGProps } from 'react'
 
-export type IconName = 'home' | 'files' | 'pdf' | 'grid' | 'upload' | 'search' | 'plus' | 'arrow' | 'sparkle' | 'book' | 'close' | 'leaf' | 'clock' | 'chevron' | 'trash'
+export type IconName = 'home' | 'files' | 'pdf' | 'grid' | 'upload' | 'search' | 'plus' | 'arrow' | 'sparkle' | 'book' | 'close' | 'leaf' | 'clock' | 'chevron' | 'trash' | 'more' | 'star' | 'refresh' | 'alert'
 
 const paths: Record<IconName, React.ReactNode> = {
   home: <><path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9M9 20v-6h6v6"/></>,
@@ -18,6 +18,10 @@ const paths: Record<IconName, React.ReactNode> = {
   clock: <><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>,
   chevron: <path d="m9 18 6-6-6-6"/>,
   trash: <><path d="M4 7h16M10 11v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3"/><path d="M3 7h18"/></>,
+  more: <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="3"/>,
+  star: <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9L12 3Z"/>,
+  refresh: <><path d="M20 5v5h-5M4 19v-5h5"/><path d="M5.2 9a7.5 7.5 0 0 1 12.1-3.1L20 10M4 14l2.7 4.1A7.5 7.5 0 0 0 18.8 15"/></>,
+  alert: <><circle cx="12" cy="12" r="9"/><path d="M12 7v5m0 4h.01"/></>,
 }
 
 export function Icon({ name, ...props }: SVGProps<SVGSVGElement> & { name: IconName }) {

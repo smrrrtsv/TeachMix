@@ -166,7 +166,7 @@ function Workspace({ user }: { user: User }) {
         {notice && <p className="cloud-note" role="status">{notice}</p>}
         {activeSection === 'home' ? <HomePage search={search} materials={materials} onCreate={openFormatPicker} onFormat={choose} onTemplates={() => navigate('templates')} onMaterials={() => navigate('materials')} onOpenMaterial={openMaterial}/> : activeSection === 'import' ? <SimplePage {...sections.import}/> :
           <MaterialsPage key={activeSection} section={activeSection} owner={owner} search={search}
-            onReset={() => setSearch('')} materials={materials} onCreate={openFormatPicker} onOpen={openMaterial}
+            onSearchChange={setSearch} materials={materials} onCreate={openFormatPicker} onOpen={openMaterial}
             onCopy={openCopy} onRename={persistMaterial} onDelete={deleteMaterial}/>}
         </>}
       </div>

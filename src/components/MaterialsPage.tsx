@@ -3,7 +3,8 @@ import { names, normalize, type Material } from '../materials/activity'
 import { createMaterial } from '../materials/cloud'
 import { duplicate, templates } from '../materials/templates'
 import { copyPublication, listLibrary, manageLibrary, publicationIssue, readPublication, toggleFavorite, type Publication } from '../materials/library'
-import { Illustration } from './FormatCard'
+import { MaterialActions, type MaterialAction } from './MaterialActions'
+import { MaterialCover } from './MaterialCover'
 import { Icon } from './Icon'
 import { LibraryPreview } from './LibraryPreview'
 import './MaterialsPage.css'
@@ -20,7 +21,7 @@ type Props = {
   owner: string
   materials: Material[]
   search: string
-  onReset: () => void
+  onSearchChange: (value: string) => void
   onCreate: () => void
   onOpen: (doc: Material) => void
   onCopy: (doc: Material) => void
@@ -39,9 +40,11 @@ type Item = {
 const actions = { rename: 'Переименовать', publish: 'Опубликовать', update: 'Обновить публикацию', withdraw: 'Снять с публикации', delete: 'Удалить' }
 type Action = keyof typeof actions
 const date = (value: string) => new Date(value).toLocaleDateString('ru-RU')
+const publicAuthor = (author: string) => author.trim() && !author.includes('@') ? author : 'Преподаватель'
 const emptyLibrary = { publications: new Map<string, Publication>(), favorites: new Set<string>() }
+const catalogPlural = new Intl.PluralRules('ru')
 
-export function MaterialsPage({ section, owner, materials, search, onReset, onCreate, onOpen, onCopy, onRename, onDelete }: Props) {
+export function MaterialsPage({ section, owner, materials, search, onSearchChange, onCreate, onOpen, onCopy, onRename, onDelete }: Props) {
   const isTemplate = section === 'templates'
   const [library, setLibrary] = useState(emptyLibrary)
   const [loading, setLoading] = useState(!isTemplate)
@@ -100,6 +103,13 @@ export function MaterialsPage({ section, owner, materials, search, onReset, onCr
       setNotice('Название изменено.')
     } else if (action === 'delete') {
       await onDelete(doc.id)
+      setLibrary(current => {
+        const publications = new Map(current.publications)
+        const favorites = new Set(current.favorites)
+        publications.delete(doc.id)
+        favorites.delete(doc.id)
+        return { publications, favorites }
+      })
       setNotice('Материал удалён.')
     } else {
       await manageLibrary(doc, action, publications.get(doc.id)?.revision)
@@ -128,7 +138,7 @@ export function MaterialsPage({ section, owner, materials, search, onReset, onCr
   const query = normalize(search)
   const filtered = items.filter(item => (!format || item.type === format)
     && (!subject || item.subject.trim() === subject)
-    && [item.title, item.subject, item.publication?.author].some(value => normalize(value ?? '').includes(query)))
+    && [item.title, item.subject, item.publication && publicAuthor(item.publication.author)].some(value => normalize(value ?? '').includes(query)))
   if (sort === 'title') filtered.sort((a,b) => a.title.localeCompare(b.title, 'ru', { numeric: true }))
   else if (!isTemplate) {
     const time = (item: Item) => Date.parse(sort === 'created' && item.doc ? item.doc.createdAt : item.date)
@@ -136,7 +146,21 @@ export function MaterialsPage({ section, owner, materials, search, onReset, onCr
   }
 
   const unavailable = loading || failed
-  function reset() { setSubject(''); setFormat(''); setSort('date'); onReset() }
+  const hasFilters = Boolean(query || subject || format)
+  const canShowItems = !unavailable || section === 'materials'
+  const count = filtered.length
+  const plural = catalogPlural.select(count)
+  const countLabel = isTemplate
+    ? plural === 'one' ? 'шаблон' : plural === 'few' ? 'шаблона' : 'шаблонов'
+    : plural === 'one' ? 'материал' : plural === 'few' ? 'материала' : 'материалов'
+  const empty = hasFilters ? ['Ничего не найдено', 'Измените запрос или сбросьте фильтры.'] : {
+    materials: ['У вас пока нет материалов', 'Создайте первый учебный материал.'],
+    library: ['Публикаций пока нет', 'Здесь появятся материалы, которыми поделятся преподаватели.'],
+    favorites: ['В избранном пока пусто', 'Отмечайте материалы звёздочкой, чтобы быстро находить их здесь.'],
+    templates: ['Шаблонов пока нет', 'Здесь появятся готовые основы для ваших материалов.'],
+  }[section]
+
+  function reset() { setSubject(''); setFormat(''); setSort('date'); onSearchChange('') }
   function ask(doc: Material, action: Action) {
     setNotice('')
     const issue = action === 'publish' || action === 'update' ? publicationIssue(doc) : ''
@@ -145,11 +169,16 @@ export function MaterialsPage({ section, owner, materials, search, onReset, onCr
   }
 
   return <main className="materials-page library">
-    <div className="materials-heading">
-      <div><span className="section-kicker">БИБЛИОТЕКА</span><h1>{titles[section]}</h1><p>{descriptions[section]}</p></div>
-      <button className="primary-button" disabled={busy} onClick={onCreate}><Icon name="plus"/> Создать материал</button>
-    </div>
-    <div className="library-filters">
+    <header className="materials-heading">
+      <div><h1>{titles[section]}</h1><p>{descriptions[section]}</p></div>
+      {section === 'materials' && <button className="primary-button" disabled={busy} onClick={onCreate}><Icon name="plus"/> Создать материал</button>}
+    </header>
+    <div className="library-filters" role="group" aria-label="Поиск и фильтры">
+      <label className="search-box catalog-search">
+        <Icon name="search"/>
+        <input type="search" aria-label="Поиск материалов" value={search} onChange={event => onSearchChange(event.target.value)}
+          placeholder={section === 'library' || section === 'favorites' ? 'Название, предмет, автор…' : 'Название или предмет…'}/>
+      </label>
       <select aria-label="Формат" value={format} onChange={e => setFormat(e.target.value)}>
         <option value="">Все форматы</option>
         {Object.entries(names).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
@@ -163,70 +192,88 @@ export function MaterialsPage({ section, owner, materials, search, onReset, onCr
         {section === 'materials' && <option value="created">По дате создания</option>}
         <option value="title">По названию</option>
       </select>
-      <button onClick={reset}>Сбросить</button>
-      {!isTemplate && <button disabled={busy || loading} onClick={refresh}>Обновить список</button>}
+      <div className="catalog-filter-actions">
+        <button className="text-button catalog-reset" disabled={!search && !subject && !format && sort === 'date'} onClick={reset}>Сбросить</button>
+        {!isTemplate && <button className="secondary-button catalog-refresh" disabled={busy || loading} onClick={refresh}
+          aria-label="Обновить список" title="Обновить список"><Icon name="refresh"/></button>}
+      </div>
     </div>
-    {loading && <p className="loading-state" role="status">Загружаем библиотеку…</p>}
-    {failed && !loading && <p role="alert">Не удалось загрузить публикации и избранное. Проверьте подключение и миграцию библиотеки.</p>}
+    {canShowItems && <p className="catalog-results" role="status">{count} {countLabel}</p>}
+    {loading && <div className="catalog-state" role="status"><Icon name="clock"/>Загружаем библиотеку…</div>}
+    {failed && !loading && <div className="catalog-state" role="alert">
+      <Icon name="alert"/><div><h2>Не удалось загрузить библиотеку</h2><p>Проверьте подключение и повторите попытку.</p></div>
+      <button className="secondary-button" disabled={busy} onClick={refresh}>Повторить</button>
+    </div>}
     {error && !pending && !preview && <p role="alert">{error}</p>}
     {notice && <p className="materials-success" role="status">{notice}<button onClick={() => setNotice('')} aria-label="Закрыть"><Icon name="close"/></button></p>}
-    {(!unavailable || section === 'materials') && (filtered.length ? <div className="materials-grid">
+    {canShowItems && (count ? <div className="materials-grid">
       {filtered.map(({ id, type, title, subject, doc, publication: p, date: stamp }) => {
         const favorite = favorites.has(id)
         const published = publications.has(id)
         const label = title || 'Без названия'
+        const primaryAction = isTemplate ? 'Использовать' : p ? 'Просмотреть' : 'Открыть'
+        const status = unavailable ? 'Статус недоступен' : published ? 'Опубликован' : 'Черновик'
+        const meta = [subject, doc?.topic, doc?.audience].filter(Boolean).join(' · ')
+        const author = p && publicAuthor(p.author)
         const open = () => {
           if (p) void run(async () => setPreview({ doc: await readPublication(p), publication: p }))
           else if (doc && isTemplate) void run(() => createCopy(doc))
           else if (doc) onOpen(doc)
         }
+        const menu: MaterialAction[] = [{ label: 'Создать копию', select: () => void run(async () => {
+          if (p) { await readPublication(p); onCopy(await copyPublication(p)) }
+          else if (doc) await createCopy(doc)
+        }) }]
+        if (doc && !isTemplate) {
+          const ownAction = (action: Action): MaterialAction => ({
+            label: actions[action], select: () => ask(doc, action), danger: action === 'delete',
+          })
+          menu.unshift(ownAction('rename'))
+          if (!unavailable) {
+            menu.push(ownAction(published ? 'update' : 'publish'))
+            if (published) menu.push(ownAction('withdraw'))
+          }
+          menu.push(ownAction('delete'))
+        }
         return <article key={id} className="material-card">
-          <button className="material-card-open" disabled={busy} onClick={open}>
-            <span className={'format-art ' + type}><Illustration type={type}/></span>
-            <span className="material-card-type">{names[type]}</span>
-            <strong title={label}>{label}</strong>
-            <span className="material-card-meta">{[subject || 'Без предмета', !isTemplate && doc?.topic, doc?.audience].filter(Boolean).join(' · ')}</span>
-            {doc && !isTemplate && <span className="material-card-meta">
-              {doc.type === 'worksheet' ? doc.pages.length + ' стр.' : 'Элементов: ' + doc.items.length}
-            </span>}
-            <span className="material-card-meta">{p ? p.author : isTemplate ? doc?.topic :
-              unavailable ? 'Статус недоступен' : published ? 'Опубликован' : 'Приватный'}</span>
-            <span className="material-card-footer">{isTemplate ? 'Использовать шаблон' :
-              p ? 'Просмотр · публикация ' + date(stamp) : 'Открыть · изменён ' + date(stamp)}<Icon name="arrow"/></span>
-          </button>
-          {!isTemplate && <>
-            <button className="library-star" disabled={busy || unavailable} aria-pressed={favorite}
-              aria-label={(favorite ? 'Убрать из избранного: ' : 'В избранное: ') + label}
+          <div className="catalog-art">
+            <MaterialCover type={type}/>
+            {!isTemplate && <button type="button" className="library-star" disabled={busy || unavailable} aria-pressed={favorite}
+              aria-label={`Избранное — ${label}`} title={favorite ? 'Убрать из избранного' : 'Добавить в избранное'}
               onClick={() => void run(async () => {
                 await toggleFavorite(owner, id, owned.has(id), favorite)
-                const next = new Set(favorites)
-                if (favorite) next.delete(id)
-                else next.add(id)
-                setLibrary({ publications, favorites: next })
-              })}>{favorite ? '★' : '☆'}</button>
-            <div className="library-actions">
-              {p && <button disabled={busy} onClick={open}>Просмотреть</button>}
-              <button disabled={busy} onClick={() => void run(async () => {
-                if (p) { await readPublication(p); onCopy(await copyPublication(p)) }
-                else if (doc) await createCopy(doc)
-              })}>Создать копию</button>
-              {doc && <>
-                <button disabled={busy} onClick={() => ask(doc, 'rename')}>Переименовать</button>
-                <button disabled={busy || unavailable} onClick={() => ask(doc, published ? 'update' : 'publish')}>
-                  {published ? actions.update : actions.publish}
-                </button>
-                {published && <button disabled={busy || unavailable} onClick={() => ask(doc, 'withdraw')}>Снять с публикации</button>}
-                <button disabled={busy} onClick={() => ask(doc, 'delete')} aria-label={'Удалить: ' + label}><Icon name="trash"/> Удалить</button>
-              </>}
+                setLibrary(current => {
+                  const next = new Set(current.favorites)
+                  if (favorite) next.delete(id)
+                  else next.add(id)
+                  return { ...current, favorites: next }
+                })
+              })}><Icon name="star"/></button>}
+          </div>
+          <div className="catalog-content">
+            <span className="material-card-type">{names[type]}</span>
+            <h2 className="catalog-title" title={label}>{label}</h2>
+            {meta && <p className="material-card-meta catalog-subject" title={meta}>{meta}</p>}
+            {!isTemplate && <div className="catalog-details">
+              {p ? <span className="material-card-meta" title={author || undefined}>{author}</span> :
+                <span className="catalog-status" data-published={!unavailable && published}>{status}</span>}
+              <time dateTime={stamp} title={p ? 'Дата публикации' : 'Дата изменения'}>{date(stamp)}</time>
+            </div>}
+            <div className="catalog-footer">
+              <button type="button" className="secondary-button catalog-open" disabled={busy} onClick={open}
+                aria-label={`${primaryAction} «${label}»`}>
+                {primaryAction}<Icon name="arrow"/>
+              </button>
+              {!isTemplate && <MaterialActions title={label} disabled={busy} actions={menu}/>}
             </div>
-          </>}
+          </div>
         </article>
       })}
-    </div> : <div className="materials-empty">
-      <div className="materials-empty-icon"><Icon name="files"/></div>
-      <h2>{query || subject || format ? 'Ничего не найдено' : section === 'favorites' ? 'Отметьте материал звёздочкой' :
-        section === 'library' ? 'Публикаций пока нет' : 'Пока здесь пусто'}</h2>
-      {(query || subject || format) && <button className="secondary-button" onClick={reset}>Сбросить фильтры</button>}
+    </div> : !unavailable && <div className="catalog-state">
+      <Icon name={hasFilters ? 'search' : section === 'favorites' ? 'star' : 'files'}/>
+      <div><h2>{empty[0]}</h2><p>{empty[1]}</p></div>
+      {hasFilters ? <button className="secondary-button" onClick={reset}>Сбросить фильтры</button> :
+        section === 'materials' && <button className="secondary-button" disabled={busy} onClick={onCreate}>Создать материал</button>}
     </div>)}
     {preview && <LibraryPreview doc={preview.doc} busy={busy} error={error}
       onClose={() => { setPreview(undefined); setError('') }}
