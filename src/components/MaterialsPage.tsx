@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { names, normalize, type Material } from '../materials/activity'
-import { createMaterial } from '../materials/cloud'
-import { assertCoverAccount, cleanUnusedCovers, type CoverUrls } from '../materials/covers'
-import { duplicate, templates } from '../materials/templates'
-import { copyMaterial, listLibrary, manageLibrary, publicationIssue, readPublication, toggleFavorite, type Publication } from '../materials/library'
+import { cleanUnusedCovers, type CoverUrls } from '../materials/covers'
+import { templates } from '../materials/templates'
+import { manageLibrary, publicAuthor, publicationIssue, readPublication, toggleFavorite, type Publication } from '../materials/library'
+import type { useLibrary } from '../materials/useLibrary'
 import { CoverDialog } from './CoverDialog'
 import { MaterialActions, type MaterialAction } from './MaterialActions'
 import { MaterialCover } from './MaterialCover'
 import { Icon } from './Icon'
-import { LibraryPreview } from './LibraryPreview'
 import './MaterialsPage.css'
 
 const titles = { materials: 'Мои материалы', library: 'Общая библиотека', favorites: 'Избранное', templates: 'Шаблоны' }
@@ -28,7 +27,10 @@ type Props = {
   onSearchChange: (value: string) => void
   onCreate: () => void
   onOpen: (doc: Material) => void
-  onCopy: (doc: Material, path?: string | null) => void
+  library: ReturnType<typeof useLibrary>
+  onPreview: (publication: Publication) => void
+  onCopySaved: (id: string, revision?: string) => Promise<void>
+  onCopyTemplate: (doc: Material) => Promise<void>
   onCover: (id: string, previous: string | null, blob: Blob | null) => Promise<void>
   onRename: (doc: Material) => Promise<void>
   onDelete: (id: string) => Promise<void>
@@ -45,46 +47,31 @@ type Item = {
 const actions = { rename: 'Переименовать', publish: 'Опубликовать', update: 'Обновить публикацию', withdraw: 'Снять с публикации', delete: 'Удалить' }
 type Action = keyof typeof actions
 const date = (value: string) => new Date(value).toLocaleDateString('ru-RU')
-const publicAuthor = (author: string) => author.trim() && !author.includes('@') ? author : 'Преподаватель'
-const emptyLibrary = { publications: new Map<string, Publication>(), favorites: new Set<string>() }
 const catalogPlural = new Intl.PluralRules('ru')
 
-export function MaterialsPage({ section, owner, materials, covers, coverUrls, search, onSearchChange, onCreate, onOpen, onCopy, onCover, onRename, onDelete }: Props) {
+export function MaterialsPage({ section, owner, materials, covers, coverUrls, search, onSearchChange, onCreate,
+  onOpen, library, onPreview, onCopySaved, onCopyTemplate, onCover, onRename, onDelete }: Props) {
   const isTemplate = section === 'templates'
-  const [library, setLibrary] = useState(emptyLibrary)
-  const [loading, setLoading] = useState(!isTemplate)
-  const [failed, setFailed] = useState(false)
-  const [retry, setRetry] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [format, setFormat] = useState('')
   const [subject, setSubject] = useState('')
   const [sort, setSort] = useState('date')
-  const [preview, setPreview] = useState<{ doc: Material; publication: Publication }>()
   const [pending, setPending] = useState<{ doc: Material; action: Action }>()
   const [coverEdit, setCoverEdit] = useState<{ doc: Material; path: string | null }>()
   const dialog = useRef<HTMLDialogElement>(null)
-  const { publications, favorites } = library
-
-  useEffect(() => {
-    if (isTemplate) return
-    let active = true
-    void listLibrary(owner).then(data => {
-      if (active) { setLibrary(data); setFailed(false) }
-    }).catch(() => { if (active) setFailed(true) })
-      .finally(() => { if (active) setLoading(false) })
-    return () => { active = false }
-  }, [owner, retry, isTemplate])
+  const { publications, favorites, setData } = library
+  const loading = !isTemplate && (library.status === 'idle' || library.status === 'loading')
+  const failed = !isTemplate && library.status === 'error'
 
   useEffect(() => {
     if (pending) dialog.current?.showModal()
   }, [pending])
 
   function refresh() {
-    setLoading(true)
     setError('')
-    setRetry(n => n + 1)
+    library.refresh()
   }
 
   async function run(operation: () => Promise<void>) {
@@ -96,19 +83,6 @@ export function MaterialsPage({ section, owner, materials, covers, coverUrls, se
     finally { setBusy(false) }
   }
 
-  async function createCopy(doc: Material) {
-    if (!isTemplate) return copySaved(doc.id)
-    const copy = duplicate(doc, true)
-    await createMaterial(owner, copy)
-    onCopy(copy)
-  }
-
-  async function copySaved(id: string, revision?: string) {
-    await assertCoverAccount(owner)
-    const { content, cover_path } = await copyMaterial(id, revision)
-    onCopy(content, cover_path)
-  }
-
   async function confirmAction(doc: Material, action: Action, title: string) {
     if (action === 'rename') {
       if (!title) return setError('Введите название.')
@@ -116,13 +90,7 @@ export function MaterialsPage({ section, owner, materials, covers, coverUrls, se
       setNotice('Название изменено.')
     } else if (action === 'delete') {
       await onDelete(doc.id)
-      setLibrary(current => {
-        const publications = new Map(current.publications)
-        const favorites = new Set(current.favorites)
-        publications.delete(doc.id)
-        favorites.delete(doc.id)
-        return { publications, favorites }
-      })
+      refresh()
       setNotice('Материал удалён.')
     } else {
       const publication = publications.get(doc.id)
@@ -220,7 +188,7 @@ export function MaterialsPage({ section, owner, materials, covers, coverUrls, se
       <Icon name="alert"/><div><h2>Не удалось загрузить библиотеку</h2><p>Проверьте подключение и повторите попытку.</p></div>
       <button className="secondary-button" disabled={busy} onClick={refresh}>Повторить</button>
     </div>}
-    {error && !pending && !preview && <p role="alert">{error}</p>}
+    {error && !pending && <p role="alert">{error}</p>}
     {notice && <p className="materials-success" role="status">{notice}<button onClick={() => setNotice('')} aria-label="Закрыть"><Icon name="close"/></button></p>}
     {canShowItems && (count ? <div className="materials-grid">
       {filtered.map(({ id, type, title, subject, doc, publication: p, date: stamp }) => {
@@ -232,13 +200,13 @@ export function MaterialsPage({ section, owner, materials, covers, coverUrls, se
         const meta = [subject, doc?.topic, doc?.audience].filter(Boolean).join(' · ')
         const author = p && publicAuthor(p.author)
         const open = () => {
-          if (p) void run(async () => setPreview({ doc: await readPublication(p), publication: p }))
-          else if (doc && isTemplate) void run(() => createCopy(doc))
+          if (p) onPreview(p)
+          else if (doc && isTemplate) void run(() => onCopyTemplate(doc))
           else if (doc) onOpen(doc)
         }
         const menu: MaterialAction[] = [{ label: 'Создать копию', select: () => void run(async () => {
-          if (p) { await readPublication(p); await copySaved(p.material_id, p.revision) }
-          else if (doc) await createCopy(doc)
+          if (p) { await readPublication(p); await onCopySaved(p.material_id, p.revision) }
+          else if (doc) await onCopySaved(doc.id)
         }) }]
         if (doc && !isTemplate) {
           const ownAction = (action: Action): MaterialAction => ({
@@ -261,7 +229,7 @@ export function MaterialsPage({ section, owner, materials, covers, coverUrls, se
               aria-label={`Избранное — ${label}`} title={favorite ? 'Убрать из избранного' : 'Добавить в избранное'}
               onClick={() => void run(async () => {
                 await toggleFavorite(owner, id, owned.has(id), favorite)
-                setLibrary(current => {
+                setData(current => {
                   const next = new Set(current.favorites)
                   if (favorite) next.delete(id)
                   else next.add(id)
@@ -294,9 +262,6 @@ export function MaterialsPage({ section, owner, materials, covers, coverUrls, se
       {hasFilters ? <button className="secondary-button" onClick={reset}>Сбросить фильтры</button> :
         section === 'materials' && <button className="secondary-button" disabled={busy} onClick={onCreate}>Создать материал</button>}
     </div>)}
-    {preview && <LibraryPreview doc={preview.doc} busy={busy} error={error}
-      onClose={() => { setPreview(undefined); setError('') }}
-      onCopy={() => void run(() => copySaved(preview.publication.material_id, preview.publication.revision))}/>}
     {coverEdit && <CoverDialog doc={coverEdit.doc} path={coverEdit.path} urls={coverUrls}
       onClose={() => setCoverEdit(undefined)} onSave={async blob => {
         await onCover(coverEdit.doc.id, coverEdit.path, blob)

@@ -1,12 +1,14 @@
 import { ActivityEditor } from './components/ActivityEditor'
 import { Student } from './components/Player'
 import { createActivity } from './materials/activity'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { AppHeader } from './components/AppHeader'
 import { CreateWizard } from './components/CreateWizard'
 import { EditorScreen } from './components/EditorScreen'
 import { FormatPicker } from './components/FormatPicker'
 import { HomePage } from './components/HomePage'
+import { GlobalSearch } from './components/GlobalSearch'
+import { LibraryPreview, type PreviewTarget } from './components/LibraryPreview'
 import { MaterialsPage } from './components/MaterialsPage'
 import { Sidebar, type Section } from './components/Sidebar'
 import { SimplePage } from './components/SimplePage'
@@ -14,6 +16,10 @@ import type { User } from '@supabase/supabase-js'
 import { supabase } from './lib/supabase'
 import { Login, Profile } from './components/Account'
 import * as cloud from './materials/cloud'
+import { copyMaterial } from './materials/library'
+import { duplicate } from './materials/templates'
+import { useLibrary } from './materials/useLibrary'
+import type { SearchTarget } from './materials/search'
 import { cleanUnusedCovers, CoverUrls, saveCover } from './materials/covers'
 import type { Material } from './materials/activity'
 import './App.css'
@@ -45,6 +51,10 @@ function Workspace({ user }: { user: User }) {
   const [mode, setMode] = useState<WorkspaceMode>('app')
   const [isFormatPickerOpen, setIsFormatPickerOpen] = useState(false)
   const [search, setSearch] = useState('')
+  const [preview, setPreview] = useState<PreviewTarget>()
+  const [libraryRequested, setLibraryRequested] = useState(false)
+  const requestLibrary = useCallback(() => setLibraryRequested(true), [])
+  const library = useLibrary(owner, libraryRequested)
   const [materials, setMaterials] = useState<Material[]>([])
   const [covers, setCovers] = useState(new Map<string, string>())
   const [coverUrls] = useState(() => new CoverUrls(owner))
@@ -135,11 +145,24 @@ function Workspace({ user }: { user: User }) {
     if (path) rememberCover(material.id, path)
     setCurrentMaterial(material)
     returnSection.current = 'materials'
+    requestLibrary()
     setSearch('')
     setMode('editor')
   }
+  const copySaved = async (id: string, revision?: string) => {
+    const { content, cover_path } = await copyMaterial(owner, id, revision)
+    setPreview(undefined)
+    openCopy(content, cover_path)
+  }
+  const copyTemplate = async (doc: Material) => {
+    const copy = duplicate(doc, true)
+    await cloud.createMaterial(owner, copy)
+    setPreview(undefined)
+    openCopy(copy)
+  }
   const navigate = (section: Section) => {
     if (section !== activeSection) setSearch('')
+    if (section === 'materials' || section === 'library' || section === 'favorites') requestLibrary()
     setActiveSection(section)
   }
   const persistMaterial = (material: Material) => {
@@ -169,7 +192,13 @@ function Workspace({ user }: { user: User }) {
     return write
   }
   const openMaterial = (material: Material) => { returnSection.current = activeSection; setCurrentMaterial(material); setMode('editor') }
-  const exitEditor = () => { setMode('app'); setActiveSection(returnSection.current); setCurrentMaterial(null) }
+  const exitEditor = () => { setMode('app'); navigate(returnSection.current); setCurrentMaterial(null) }
+  const openSearchTarget = (target: SearchTarget) => {
+    if (target.group === 'publication') setPreview({ publication: target.publication })
+    else if (target.group === 'template') setPreview({ template: target.doc })
+    else openMaterial(target.doc)
+  }
+  const retryMaterials = () => { setLoading(true); setRetry(value => value + 1) }
 
   useEffect(() => {
     if (loading || storageError) return
@@ -185,22 +214,34 @@ function Workspace({ user }: { user: User }) {
     <div className="app-shell">
       <Sidebar activeSection={activeSection} onNavigate={navigate}/>
       <div className="app-main">
-        <AppHeader section={activeSection} search={search} onSearchChange={setSearch}/>
+        <AppHeader section={activeSection}>
+          {activeSection !== 'import' && <GlobalSearch materials={materials} covers={covers} coverUrls={coverUrls}
+            publications={library.publications} favorites={library.favorites} libraryStatus={library.status}
+            materialsLoading={loading} materialsFailed={Boolean(storageError)} onLoadLibrary={requestLibrary}
+            onRetry={() => {
+              if (storageError) retryMaterials()
+              if (library.status === 'error') library.refresh()
+            }} onSelect={openSearchTarget}/>}
+        </AppHeader>
         {activeSection === 'profile' ? <Profile user={user}/> : loading ? <p className="cloud-note loading-state" role="status">Загружаем материалы…</p> : <>
-        {storageError && <div className="cloud-note" role="alert">{storageError} <button onClick={() => { setLoading(true); setRetry(value => value + 1) }}>Повторить</button></div>}
+        {storageError && <div className="cloud-note" role="alert">{storageError} <button onClick={retryMaterials}>Повторить</button></div>}
         {local.length > 0 && <div className="cloud-note">В этом браузере есть локальные листы ({local.length}). Импортировать их в аккаунт {user.email}?
           <button onClick={importDocuments}>Импортировать</button><button onClick={() => setLocal([])}>Позже</button>
         </div>}
         {notice && <p className="cloud-note" role="status">{notice}</p>}
-        {activeSection === 'home' ? <HomePage search={search} materials={materials} covers={covers} coverUrls={coverUrls} onCreate={openFormatPicker} onFormat={choose} onTemplates={() => navigate('templates')} onMaterials={() => navigate('materials')} onOpenMaterial={openMaterial}/> : activeSection === 'import' ? <SimplePage {...sections.import}/> :
+        {activeSection === 'home' ? <HomePage materials={materials} covers={covers} coverUrls={coverUrls} onCreate={openFormatPicker} onFormat={choose} onTemplates={() => navigate('templates')} onMaterials={() => navigate('materials')} onOpenMaterial={openMaterial}/> : activeSection === 'import' ? <SimplePage {...sections.import}/> :
           <MaterialsPage key={activeSection} section={activeSection} owner={owner} search={search}
             onSearchChange={setSearch} materials={materials} onCreate={openFormatPicker} onOpen={openMaterial}
             covers={covers} coverUrls={coverUrls} onCover={persistCover}
-            onCopy={openCopy} onRename={persistMaterial} onDelete={deleteMaterial}/>}
+            library={library} onPreview={publication => setPreview({ publication })}
+            onCopySaved={copySaved} onCopyTemplate={copyTemplate} onRename={persistMaterial} onDelete={deleteMaterial}/>}
         </>}
       </div>
       {isFormatPickerOpen && <FormatPicker onClose={() => setIsFormatPickerOpen(false)} onSelect={choose}/>}
       {mode === 'wizard' && <CreateWizard onCancel={() => { setMode('app'); setActiveSection(returnSection.current) }} onCreate={createMaterial} error={wizardError}/>}
+      {preview && <LibraryPreview target={preview} onClose={() => setPreview(undefined)}
+        onCopy={() => 'template' in preview ? copyTemplate(preview.template)
+          : copySaved(preview.publication.material_id, preview.publication.revision)}/>}
     </div>
   )
 }

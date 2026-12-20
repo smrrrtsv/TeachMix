@@ -1,0 +1,64 @@
+.global-search { position: relative; width: min(390px, 55%); min-width: 0; }
+.global-search-field { width: 100%; }
+.global-search-field:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.global-search-field kbd {
+  flex: none;
+  padding: 1px 5px;
+  border: 1px solid var(--line-blue);
+  border-radius: var(--radius-sm);
+  background: var(--sky-wash);
+  font: var(--type-label);
+}
+.global-search-clear {
+  display: grid;
+  place-items: center;
+  flex: none;
+  padding: 4px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--navy);
+  cursor: pointer;
+}
+.global-search-clear:hover { background: var(--pink-bg); }
+.global-search-panel {
+  position: absolute;
+  z-index: var(--layer-menu);
+  top: calc(100% + var(--space-2));
+  right: 0;
+  width: min(440px, calc(100% + 50px));
+  max-height: min(420px, calc(100dvh - 76px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--white);
+  box-shadow: var(--shadow-card);
+  color: var(--navy);
+  font: var(--type-caption);
+}
+.global-search-panel p { margin: 0; padding: var(--space-2); }
+.global-search-heading { padding: var(--space-2); color: var(--muted); font-weight: 700; }
+.global-search-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+.global-search-option:hover { background: var(--sky-wash); }
+.global-search-option[aria-selected="true"] { background: var(--sky-wash); outline: 2px solid var(--focus); outline-offset: -2px; }
+.global-search-option .catalog-cover { width: 46px; height: 28px; flex: none; }
+.global-search-details { display: grid; flex: 1; min-width: 0; gap: 2px; }
+.global-search-details > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.global-search-details small { color: var(--muted); font: inherit; }
+.global-search-clear svg, .global-search-option > svg, .global-search-star svg { width: 15px; height: 15px; flex: none; }
+.global-search-star { display: flex; color: var(--pink-hover); }
+.global-search-star svg { fill: currentColor; }
+.global-search-more, .global-search-error button { margin: var(--space-2); }
+.global-search { container-type: inline-size; }
+@container (max-width: 225px) {
+  .global-search-field kbd { display: none; }
+}

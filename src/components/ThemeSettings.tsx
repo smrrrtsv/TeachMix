@@ -17,10 +17,18 @@ const colorGroups = [
   { title: 'Декор', keys: ['decoration'] },
 ] as const
 
+const themeLabels: Record<WorksheetThemeId, string> = {
+  'pink-sky': 'Розовый и голубой',
+  lavender: 'Лаванда',
+  nature: 'Природа',
+  peach: 'Персик',
+  minimal: 'Минимализм',
+  bright: 'Яркая',
+}
+
 export function ThemeSettings({ themeId, overrides, onChange }: ThemeSettingsProps) {
   const activeTheme = getWorksheetTheme(themeId)
   const [pendingTheme, setPendingTheme] = useState<WorksheetThemeId | null>(null)
-  const [activeColor, setActiveColor] = useState<string | null>(null)
   const [hexDrafts, setHexDrafts] = useState<Record<string, string>>({})
   const hasOverrides = Object.keys(overrides ?? {}).length > 0
   const resolvedColors = resolveWorksheetTheme(activeTheme.id, overrides)
@@ -66,7 +74,6 @@ export function ThemeSettings({ themeId, overrides, onChange }: ThemeSettingsPro
   return <section className="theme-settings" aria-labelledby="theme-settings-title">
     <div className="theme-settings-heading">
       <h3 id="theme-settings-title">Цветовая тема</h3>
-      <p>Оформление страницы, заданий и полей для ответов.</p>
     </div>
     <div className="theme-preset-grid" role="group" aria-label="Готовые цветовые темы">
       {worksheetThemes.map((theme) => <button
@@ -82,7 +89,7 @@ export function ThemeSettings({ themeId, overrides, onChange }: ThemeSettingsPro
           <i style={{ backgroundColor: theme.colors.taskBackground }}/>
           <i style={{ backgroundColor: theme.colors.answerLine }}/>
         </span>
-        <span>{theme.name}</span>
+        <span>{themeLabels[theme.id]}</span>
       </button>)}
     </div>
 
@@ -108,7 +115,7 @@ export function ThemeSettings({ themeId, overrides, onChange }: ThemeSettingsPro
             const field = themeColorFields.find(({ key: fieldKey }) => fieldKey === key)
             if (!field) return null
             const value = resolvedColors[key]
-            return <div className={'theme-color-row' + (activeColor === key ? ' active' : '')} key={key}>
+            return <div className="theme-color-row" key={key}>
               <label className="theme-color-label" htmlFor={`theme-hex-${key}`}>{field.label}</label>
               <div className="theme-color-control">
                 <label className="theme-color-swatch" style={{ backgroundColor: value }} title={`Выбрать цвет: ${field.label}`}>
@@ -116,7 +123,6 @@ export function ThemeSettings({ themeId, overrides, onChange }: ThemeSettingsPro
                     type="color"
                     value={value}
                     aria-label={`Выбор цвета: ${field.label}`}
-                    onFocus={() => setActiveColor(key)}
                     onChange={(event) => updateColor(key, event.target.value.toUpperCase())}
                   />
                 </label>
@@ -129,7 +135,6 @@ export function ThemeSettings({ themeId, overrides, onChange }: ThemeSettingsPro
                   spellCheck={false}
                   aria-label={`${field.label}, HEX-код`}
                   aria-invalid={Boolean(hexDrafts[key] && !isValidThemeColor(hexDrafts[key]))}
-                  onFocus={() => setActiveColor(key)}
                   onChange={(event) => setHexDrafts((drafts) => ({ ...drafts, [key]: event.target.value.toUpperCase() }))}
                   onBlur={() => commitHex(key)}
                   onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur() }}

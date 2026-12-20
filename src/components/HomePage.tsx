@@ -14,7 +14,6 @@ const templateCountLabel = templatePlural === 'one'
   : templatePlural === 'few' ? 'готовых шаблона' : 'готовых шаблонов'
 
 type HomePageProps = {
-  search: string
   materials: Material[]
   covers: ReadonlyMap<string, string>
   coverUrls: CoverUrls
@@ -25,10 +24,7 @@ type HomePageProps = {
   onOpenMaterial: (material: Material) => void
 }
 
-export function HomePage({ search, materials, covers, coverUrls, onCreate, onFormat, onTemplates, onMaterials, onOpenMaterial }: HomePageProps) {
-  const query = search.trim().toLowerCase()
-  const visibleFormats = formats.filter((format) => `${format.title} ${format.description}`.toLowerCase().includes(query))
-
+export function HomePage({ materials, covers, coverUrls, onCreate, onFormat, onTemplates, onMaterials, onOpenMaterial }: HomePageProps) {
   return (
     <main className="home-page">
       <section className="home-hero" aria-label="TeachMix">
@@ -48,13 +44,11 @@ export function HomePage({ search, materials, covers, coverUrls, onCreate, onFor
 
       <section aria-labelledby="formats-title">
         <h2 id="formats-title" className="home-heading">Выберите формат</h2>
-        {visibleFormats.length ? (
-          <div className="format-grid">
-            {visibleFormats.map((format) => (
-              <FormatCard key={format.id} format={format} onSelect={() => onFormat(format.id)} />
-            ))}
-          </div>
-        ) : <p className="home-search-empty" role="status">Форматы по запросу «{search}» не найдены.</p>}
+        <div className="format-grid">
+          {formats.map((format) => (
+            <FormatCard key={format.id} format={format} onSelect={() => onFormat(format.id)} />
+          ))}
+        </div>
       </section>
 
       <div className="home-collections">

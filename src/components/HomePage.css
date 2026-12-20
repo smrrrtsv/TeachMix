@@ -70,16 +70,6 @@
 .format-title { color: var(--navy); font: var(--type-card); }
 .format-description { color: var(--muted); font: var(--type-caption); }
 
-.home-search-empty {
-  margin: var(--space-3) 0 0;
-  padding: var(--space-4);
-  border: 1px dashed var(--border);
-  border-radius: var(--radius-md);
-  color: var(--muted);
-  font: var(--type-body);
-  overflow-wrap: anywhere;
-}
-
 .home-collections {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
