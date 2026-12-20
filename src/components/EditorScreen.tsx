@@ -12,6 +12,7 @@ import { resolveWorksheetTheme, worksheetThemeCssVariables } from '../materials/
 import { DecorationArt, DecorationLibrary } from './DecorationLibrary'
 import { decorationColors } from './DecorationCatalog'
 import { ThemeSettings } from './ThemeSettings'
+import { TypographySettings } from './WorksheetTypography'
 import './Editor.css'
 import './EditorRefinements.css'
 import './WorksheetEditor.css'
@@ -49,6 +50,8 @@ export function EditorScreen({ initialMaterial, onPersist, onExit }: { initialMa
   const typingGroup = useRef<number | null>(null)
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null)
   const [activePageId, setActivePageId] = useState(initialMaterial.pages[0]?.id ?? '')
+  const [zoom, setZoom] = useState<number | 'fit'>('fit')
+  const [fitPercent, setFitPercent] = useState(100)
   const [saveState, setSaveState] = useState<SaveState>('saved')
   const [saveMessage, setSaveMessage] = useState('')
   const [preview, setPreview] = useState(false)
@@ -62,15 +65,21 @@ export function EditorScreen({ initialMaterial, onPersist, onExit }: { initialMa
   const [stickerCatalogRetry, setStickerCatalogRetry] = useState(0)
   const [isLoadingStickerCatalog, setIsLoadingStickerCatalog] = useState(true)
   const fileInput = useRef<HTMLInputElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
   const saveVersion = useRef(0)
   const activePage = material.pages.find((page) => page.id === activePageId) ?? material.pages[0]
   const pageId = activePage?.id
   const selectedBlock = activePage?.blocks.find((block) => block.id === selectedBlockId) ?? null
+  const pageIndex = activePage ? material.pages.indexOf(activePage) : -1
+  const blockCount = activePage?.blocks.length ?? 0
+  const percent = zoom === 'fit' ? fitPercent : zoom
+  if (activePageId !== (pageId ?? '')) setActivePageId(pageId ?? '')
+  if (selectedBlockId && !selectedBlock) setSelectedBlockId(null)
   const worksheetColors = useMemo(() => resolveWorksheetTheme(material.theme, material.themeOverrides), [material.theme, material.themeOverrides])
   const worksheetStyle = useMemo(() => worksheetThemeCssVariables(worksheetColors) as CSSProperties, [worksheetColors])
   function renderBlocks(decorations: boolean) {
     return activePage?.blocks.map((block, index) => isPlaced(block) === decorations
-      ? <CanvasBlock key={block.id} block={block} index={index} selected={selectedBlockId === block.id} preview={false} stickers={stickerCatalog?.stickers ?? []} onSelect={() => setSelectedBlockId(block.id)} onMove={(direction) => moveBlock(block.id, direction)} onDelete={() => removeBlock(block.id)}/>
+      ? <CanvasBlock key={block.id} block={block} index={index} selected={selectedBlockId === block.id} preview={false} stickers={stickerCatalog?.stickers ?? []} onSelect={() => setSelectedBlockId(block.id)}/>
       : null)
   }
   const printablePages = material.pages.filter((page) => page.blocks.length > 0)
@@ -151,14 +160,34 @@ export function EditorScreen({ initialMaterial, onPersist, onExit }: { initialMa
   const updateBlock = (blockId: string, updater: (block: MaterialBlock) => MaterialBlock, typing = false) => updateMaterial((current) => ({
     ...current, pages: current.pages.map((page) => page.id === pageId ? { ...page, blocks: page.blocks.map((block) => block.id === blockId ? updater(block) : block) } : page),
   }), typing)
-  const addBlock = (kind: BlockKind, original?: MaterialBlock) => {
+  const switchPage = (index: number) => {
+    const page = material.pages[index]
+    if (!page || page.id === pageId) return
+    setActivePageId(page.id)
+    setSelectedBlockId(null)
+  }
+  const stepZoom = (direction: -1 | 1) => {
+    const rounded = direction === -1 ? Math.ceil(percent / 10) : Math.floor(percent / 10)
+    setZoom(Math.max(50, Math.min(150, (rounded + direction) * 10)))
+  }
+  const addBlock = (kind: BlockKind) => {
     if (kind === 'decoration') {
       setDecorationNotice('')
       setDecorationPicker({ targetBlockId: null })
       return
     }
-    const block = original ? { ...original, id: createId() } : createBlock(kind)
+    const block = createBlock(kind)
     updateMaterial((current) => ({ ...current, pages: current.pages.map((page) => page.id === pageId ? { ...page, blocks: [...page.blocks, block] } : page) }))
+    setSelectedBlockId(block.id)
+  }
+  const duplicateBlock = (original: MaterialBlock) => {
+    const block = { ...structuredClone(original), id: createId() }
+    updateMaterial((current) => ({ ...current, pages: current.pages.map((page) => {
+      if (page.id !== pageId) return page
+      const index = page.blocks.findIndex((item) => item.id === original.id)
+      const blocks = page.blocks.toSpliced(index + 1, 0, block)
+      return { ...page, blocks: isPlaced(block) ? withDecorationLayers(blocks) : blocks }
+    }) }))
     setSelectedBlockId(block.id)
   }
   const removeBlock = (blockId: string) => {
@@ -186,14 +215,31 @@ export function EditorScreen({ initialMaterial, onPersist, onExit }: { initialMa
     setDecorationPicker(null)
     setDecorationNotice(`«${asset.title_ru}» добавлено на страницу`)
   }
-  const moveBlock = (blockId: string, direction: -1 | 1) => updateMaterial((current) => ({ ...current, pages: current.pages.map((page) => {
-    if (page.id !== pageId) return page
-    const from = page.blocks.findIndex((block) => block.id === blockId)
-    const to = from + direction
-    if (to < 0 || to >= page.blocks.length) return page
-    const blocks = [...page.blocks]; [blocks[from], blocks[to]] = [blocks[to], blocks[from]]
-    return { ...page, blocks: withDecorationLayers(blocks) }
-  }) }))
+  const selectedIndex = activePage?.blocks.findIndex((block) => block.id === selectedBlockId) ?? -1
+  useLayoutEffect(() => {
+    stageRef.current?.scrollTo(0, 0)
+  }, [pageId])
+  useLayoutEffect(() => {
+    stageRef.current?.querySelector('.canvas-block.selected')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [selectedBlockId, selectedIndex])
+  const moveTarget = (direction: -1 | 1) => {
+    if (!activePage || !selectedBlock) return -1
+    for (let index = selectedIndex + direction; index >= 0 && index < blockCount; index += direction) {
+      if (isPlaced(activePage.blocks[index]) === isPlaced(selectedBlock)) return index
+    }
+    return -1
+  }
+  const moveBlock = (direction: -1 | 1) => {
+    const to = moveTarget(direction)
+    if (to < 0 || !selectedBlock) return
+    updateMaterial((current) => ({ ...current, pages: current.pages.map((page) => {
+      if (page.id !== pageId) return page
+      const blocks = [...page.blocks]
+      blocks[selectedIndex] = blocks[to]
+      blocks[to] = selectedBlock
+      return { ...page, blocks: isPlaced(selectedBlock) ? withDecorationLayers(blocks) : blocks }
+    }) }))
+  }
   const addPage = () => {
     const page = { id: createId(), blocks: [] }
     updateMaterial((current) => ({ ...current, pages: [...current.pages, page] }))
@@ -256,23 +302,50 @@ export function EditorScreen({ initialMaterial, onPersist, onExit }: { initialMa
           </aside>
 
           <main className="editor-workspace">
-            <div className="canvas-toolbar"><div><span className="section-kicker">РАБОЧАЯ ОБЛАСТЬ</span><strong>{material.subject || 'Без предмета'}{material.topic ? ` · ${material.topic}` : ''}</strong></div><div className="page-switcher"><div role="tablist" onKeyDown={navigateTabs} aria-label="Страницы рабочего листа">{material.pages.map((page, index) => <button key={page.id} role="tab" aria-controls="worksheet-stage" tabIndex={page.id === pageId ? 0 : -1} aria-selected={page.id === pageId} className={page.id === pageId ? 'selected' : ''} onClick={() => { setActivePageId(page.id); setSelectedBlockId(null) }}>Стр. {index + 1}</button>)}</div><button className="add-page-button" onClick={addPage} aria-label="Добавить страницу"><Icon name="plus"/></button></div></div>
-            <div className="paper-stage" role="tabpanel" id="worksheet-stage" aria-label="Текущая страница">
-              <Paper material={material} pageNumber={material.pages.indexOf(activePage) + 1} style={worksheetStyle} onClear={() => setSelectedBlockId(null)}
+            <div className="canvas-toolbar">
+              <div><span className="section-kicker">РАБОЧАЯ ОБЛАСТЬ</span><strong>{material.subject || 'Без предмета'}{material.topic ? ` · ${material.topic}` : ''}</strong></div>
+              <div className="page-switcher" role="group" aria-label="Страницы рабочего листа">
+                <button className="previous-page" type="button" disabled={pageIndex <= 0} onClick={() => switchPage(pageIndex - 1)} aria-label="Предыдущая страница"><Icon name="chevron"/></button>
+                <select aria-label="Текущая страница" value={pageIndex} disabled={pageIndex < 0} onChange={(event) => switchPage(Number(event.target.value))}>
+                  {material.pages.map((page, index) => <option key={page.id} value={index}>Стр. {index + 1}</option>)}
+                </select>
+                <button type="button" disabled={pageIndex >= material.pages.length - 1} onClick={() => switchPage(pageIndex + 1)} aria-label="Следующая страница"><Icon name="chevron"/></button>
+                <button className="add-page-button" type="button" onClick={addPage} aria-label="Добавить страницу"><Icon name="plus"/></button>
+              </div>
+            </div>
+            <div ref={stageRef} className="paper-stage" role="region" aria-label={`Страница ${pageIndex + 1}`} tabIndex={0}
+              onClick={(event) => { if (event.target === event.currentTarget) setSelectedBlockId(null) }}
+              onKeyDown={(event) => { if (event.key === 'Escape') setSelectedBlockId(null) }}>
+              <Paper key={pageId} material={material} pageNumber={pageIndex + 1} style={worksheetStyle} onClear={() => setSelectedBlockId(null)}
+                editorZoom={zoom} onScale={setFitPercent}
                 decorations={renderBlocks(true)}>
                 {activePage?.blocks.length ? renderBlocks(false) : <div className="paper-empty"><div className="paper-empty-icon"><Icon name="plus"/></div><h2>Ваш лист начинается здесь</h2><p>Добавьте заголовок или задание из каталога, чтобы собрать материал.</p><span>Формат A4 · {material.page.orientation === 'portrait' ? 'книжная ориентация' : 'альбомная ориентация'}</span></div>}
               </Paper>
             </div>
             <div className="workspace-footer">
               <span><Icon name="page"/>A4 · {material.page.orientation === 'portrait' ? 'Книжная' : 'Альбомная'}</span>
-              {material.audience && <span className="workspace-audience" title={material.audience}>{material.audience}</span>}
-              <span className="workspace-block-count">Блоков на странице: <strong>{activePage?.blocks.length ?? 0}</strong></span>
+              <span>Стр. {pageIndex + 1} из {material.pages.length}</span>
+              <span>Блоков: <strong>{blockCount}</strong></span>
+              <div className="worksheet-zoom" role="group" aria-label="Масштаб листа">
+                <button type="button" disabled={percent <= 50} onClick={() => stepZoom(-1)} aria-label="Уменьшить масштаб"><Icon name="minus"/></button>
+                <output aria-label="Текущий масштаб" aria-live="off">{percent}%</output>
+                <button type="button" disabled={percent >= 150} onClick={() => stepZoom(1)} aria-label="Увеличить масштаб"><Icon name="plus"/></button>
+                <button type="button" aria-pressed={zoom === 'fit'} onClick={() => setZoom('fit')}>По ширине</button>
+              </div>
             </div>
           </main>
 
           <aside className="editor-inspector" aria-label="Настройки">
             <h2 className="editor-panel-title">{selectedBlock ? labelForBlock(selectedBlock.kind) : 'Настройки листа'}</h2>
-            {selectedBlock ? <BlockInspector key={selectedBlock.id} block={selectedBlock} onDuplicate={() => addBlock(selectedBlock.kind, selectedBlock)} stickers={stickerCatalog?.stickers ?? []} onChange={(next, typing) => updateBlock(selectedBlock.id, () => next, typing)} onChooseImage={() => fileInput.current?.click()} onOpenDecorationLibrary={() => { setDecorationNotice(''); setDecorationPicker({ targetBlockId: selectedBlock.id }) }} onRemove={() => removeBlock(selectedBlock.id)}/> : <>
+            {selectedBlock ? <>
+              <div className="block-actions" role="group" aria-label="Действия с выбранным блоком">
+                <BlockAction icon="arrow" className="move-up" label="Переместить блок вверх" disabled={moveTarget(-1) < 0} onClick={() => moveBlock(-1)}/>
+                <BlockAction icon="arrow" className="move-down" label="Переместить блок вниз" disabled={moveTarget(1) < 0} onClick={() => moveBlock(1)}/>
+                <BlockAction icon="copy" label="Дублировать блок" onClick={() => duplicateBlock(selectedBlock)}/>
+                <BlockAction icon="trash" label="Удалить блок" onClick={() => removeBlock(selectedBlock.id)}/>
+              </div>
+              <BlockInspector key={selectedBlock.id} block={selectedBlock} stickers={stickerCatalog?.stickers ?? []} onChange={(next, typing) => updateBlock(selectedBlock.id, () => next, typing)} onChooseImage={() => fileInput.current?.click()} onOpenDecorationLibrary={() => { setDecorationNotice(''); setDecorationPicker({ targetBlockId: selectedBlock.id }) }}/>
+            </> : <>
               <div className="inspector-tabs" role="tablist" aria-label="Настройки листа" onKeyDown={navigateTabs}>
                 {inspectorTabs.map(({ id, label, icon }) => <button key={id}
                   type="button" role="tab" id={`inspector-tab-${id}`} aria-controls={`inspector-panel-${id}`}
@@ -283,6 +356,7 @@ export function EditorScreen({ initialMaterial, onPersist, onExit }: { initialMa
                 <PageInspector material={material} onChange={(updates) => updateMaterial((current) => ({ ...current, ...updates }))}/>
               </div>
               <div role="tabpanel" id="inspector-panel-appearance" aria-labelledby="inspector-tab-appearance" hidden={inspectorTab !== 'appearance'}>
+                <TypographySettings value={material.typography} onChange={(typography) => updateMaterial((current) => ({ ...current, typography }))}/>
                 <ThemeSettings themeId={material.theme} overrides={material.themeOverrides} onChange={(theme, overrides) => updateMaterial((current) => ({ ...current, theme, themeOverrides: Object.keys(overrides).length ? overrides : undefined }))}/>
               </div>
             </>}
@@ -388,7 +462,14 @@ function PageInspector({ material, onChange }: { material: WorksheetMaterial; on
   </div>
 }
 
-function BlockInspector({ onDuplicate, block, stickers, onChange, onChooseImage, onOpenDecorationLibrary, onRemove }: { block: MaterialBlock; stickers: StickerAsset[]; onDuplicate: () => void; onChange: (block: MaterialBlock, typing?: boolean) => void; onChooseImage: () => void; onOpenDecorationLibrary: () => void; onRemove: () => void }) {
+function BlockAction({ icon, label, className, disabled, onClick }: { icon: IconName; label: string; className?: string; disabled?: boolean; onClick: () => void }) {
+  return <span className="block-action">
+    <button type="button" className={className} aria-label={label} disabled={disabled} onClick={onClick}><Icon name={icon}/></button>
+    <span className="worksheet-tooltip" aria-hidden="true">{label}</span>
+  </span>
+}
+
+function BlockInspector({ block, stickers, onChange, onChooseImage, onOpenDecorationLibrary }: { block: MaterialBlock; stickers: StickerAsset[]; onChange: (block: MaterialBlock, typing?: boolean) => void; onChooseImage: () => void; onOpenDecorationLibrary: () => void }) {
   const set = (updates: Partial<MaterialBlock>, typing = false) => onChange({ ...block, ...updates }, typing)
   const writing = block.kind === 'grid-field' || block.kind === 'lined-field'
   const isQuestion = questionKinds.some((question) => question.kind === block.kind)
@@ -398,7 +479,6 @@ function BlockInspector({ onDuplicate, block, stickers, onChange, onChooseImage,
       <FormulaEditor value={block.content} onChange={content => set({ content }, true)}/>
     </>}
     {writing && <WritingSettings block={block} set={set}/>}
-    {(writing || block.kind === 'formula') && <button type="button" className="add-option-button" onClick={onDuplicate}>Дублировать блок</button>}
     {(block.kind === 'text' || isQuestion) && <TextWithFormulas block={block} question={isQuestion} onChange={set}/>}
     {block.kind === 'heading' && <label className="field-label">Текст заголовка<textarea rows={5} value={block.content} onChange={event => set({ content: event.target.value })}/></label>}
     {block.kind === 'image' && <div className="image-settings">{block.imageDataUrl ? <img src={block.imageDataUrl} alt="Предпросмотр изображения для рабочего листа"/> : <span>Изображение хранится в облаке вместе с листом.</span>}<button className="secondary-button" onClick={onChooseImage}>Выбрать файл</button></div>}
@@ -406,7 +486,7 @@ function BlockInspector({ onDuplicate, block, stickers, onChange, onChooseImage,
     {(block.kind === 'fill-blanks' || block.kind === 'short-answer') && <label className="field-label">{block.kind === 'fill-blanks' ? 'Ответы по порядку' : 'Ожидаемые ответы'}<textarea rows={3} value={(block.expectedAnswers ?? []).join('\n')} onChange={(event) => set({ expectedAnswers: event.target.value.split('\n') })}/><small>Каждый ответ укажите с новой строки.</small></label>}
     {block.kind === 'matching' && <MatchingSettings pairs={block.pairs ?? []} onChange={(pairs) => set({ pairs })}/>}
     {block.kind === 'sequence' && <SequenceSettings items={block.sequenceItems ?? []} onChange={(sequenceItems) => set({ sequenceItems })}/>}
-    {block.kind === 'decoration' && <DecorationSettings block={block} sticker={stickers.find((item) => item.id === block.stickerId)} onChange={set} onOpenLibrary={onOpenDecorationLibrary} onRemove={onRemove}/>}
+    {block.kind === 'decoration' && <DecorationSettings block={block} sticker={stickers.find((item) => item.id === block.stickerId)} onChange={set} onOpenLibrary={onOpenDecorationLibrary}/>}
     {block.kind === 'drag-drop' && <label className="field-label">Объекты и группы<textarea rows={6} value={(block.dragItems ?? []).join('\n')} onChange={(event) => set({ dragItems: event.target.value.split('\n') })}/><small>Опишите объект и группу назначения в каждой строке.</small></label>}
     {isQuestion && <div className="question-kind-note">Тип задания: <strong>{questionKinds.find((question) => question.kind === block.kind)?.label}</strong></div>}
     <div className="inspector-tip"><Icon name="sparkle"/><span>Изменения сохраняются автоматически в облаке.</span></div>
@@ -438,7 +518,7 @@ function MatchingSettings({ pairs, onChange }: { pairs: MatchPair[]; onChange: (
   </div>
 }
 
-function DecorationSettings({ block, sticker, onChange, onOpenLibrary, onRemove }: { block: MaterialBlock; sticker?: StickerAsset; onChange: (updates: Partial<MaterialBlock>) => void; onOpenLibrary: () => void; onRemove: () => void }) {
+function DecorationSettings({ block, sticker, onChange, onOpenLibrary }: { block: MaterialBlock; sticker?: StickerAsset; onChange: (updates: Partial<MaterialBlock>) => void; onOpenLibrary: () => void }) {
   const selectedColor = block.decorationColor ?? decorationColors[0].value
   const legacySymbol = !block.decorationId && block.content
   return <div className="decoration-settings">
@@ -449,7 +529,6 @@ function DecorationSettings({ block, sticker, onChange, onOpenLibrary, onRemove 
     <label className="decoration-control-label">Поворот <output>{block.decorationRotation ?? 0}°</output><input type="range" min="0" max="360" step="5" value={block.decorationRotation ?? 0} onChange={(event) => onChange({ decorationRotation: Number(event.target.value) })}/></label>
     <label className="decoration-control-label">Положение по горизонтали <output>{block.decorationX ?? 50}%</output><input type="range" min="4" max="96" step="1" value={block.decorationX ?? 50} onChange={(event) => onChange({ decorationX: Number(event.target.value) })}/></label>
     <label className="decoration-control-label">Положение по вертикали <output>{block.decorationY ?? 16}%</output><input type="range" min="4" max="96" step="1" value={block.decorationY ?? 16} onChange={(event) => onChange({ decorationY: Number(event.target.value) })}/></label>
-    <button type="button" className="remove-decoration-button" onClick={onRemove}><Icon name="close"/>Удалить украшение</button>
   </div>
 }
 
@@ -493,14 +572,19 @@ function isPlaced(block: MaterialBlock) {
   return block.kind === 'decoration' && Boolean(block.decorationId || block.stickerId)
 }
 
-function CanvasBlock({ block, index, selected, preview, stickers, onSelect, onMove, onDelete }: { block: MaterialBlock; index: number; selected: boolean; preview: boolean; stickers: StickerAsset[]; onSelect: () => void; onMove: (direction: -1 | 1) => void; onDelete?: () => void }) {
+function CanvasBlock({ block, index, selected, preview, stickers, onSelect }: { block: MaterialBlock; index: number; selected: boolean; preview: boolean; stickers: StickerAsset[]; onSelect?: () => void }) {
   const isPlacedDecoration = isPlaced(block)
   const sticker = block.stickerId ? stickers.find((item) => item.id === block.stickerId) : undefined
   const inset = Math.ceil((block.decorationSize ?? 56) / Math.SQRT2)
   const decorationStyle = isPlacedDecoration ? { position: 'absolute' as const, left: `clamp(${inset}px, ${block.decorationX ?? 50}%, 100% - ${inset}px)`, top: `clamp(${inset}px, ${block.decorationY ?? 16}%, 100% - ${inset}px)`, width: `${block.decorationSize ?? 56}px`, height: `${block.decorationSize ?? 56}px`, padding: 0, margin: 0, zIndex: selected ? 1000 : block.decorationLayer ?? index + 1, transform: `translate(-50%, -50%) rotate(${block.decorationRotation ?? 0}deg)` } : undefined
   const rightColumn = block.kind === 'matching' ? shuffleMatchingRightColumn(block.id, block.pairs ?? []) : []
-  return <section className={`canvas-block kind-${block.kind}${isPlacedDecoration ? ' placed-decoration' : ''}${selected ? ' selected' : ''}${preview ? ' preview-block' : ''}`} style={decorationStyle} onClick={onSelect} aria-label={block.title}>
-    {!preview && <div className="block-controls"><button onClick={(event) => { event.stopPropagation(); onMove(-1) }} aria-label="Переместить блок вверх" disabled={index === 0}>↑</button><span>{block.title || labelForBlock(block.kind)}</span><button onClick={(event) => { event.stopPropagation(); onMove(1) }} aria-label="Переместить блок вниз">↓</button>{onDelete && <button onClick={(event) => { event.stopPropagation(); onDelete() }} aria-label="Удалить блок"><Icon name="close"/></button>}</div>}
+  return <section className={`canvas-block kind-${block.kind}${isPlacedDecoration ? ' placed-decoration' : ''}${selected ? ' selected' : ''}${preview ? ' preview-block' : ''}`} style={decorationStyle}
+    onClick={onSelect} tabIndex={preview ? undefined : 0} aria-label={block.title || labelForBlock(block.kind)}
+    onKeyDown={onSelect && ((event) => {
+      if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return
+      event.preventDefault()
+      onSelect()
+    })}>
     {block.kind === 'grid-field' || block.kind === 'lined-field' ? <WritingField block={block}/> : block.kind === 'formula' ? <div className="canvas-formula">{block.content ? <FormulaView latex={block.content}/> : !preview && labelForBlock('formula')}</div> : block.kind === 'divider' ? <hr/> : block.kind === 'image' ? block.imageDataUrl ? <img className="canvas-image" src={block.imageDataUrl} alt={block.title || 'Иллюстрация'}/> : <div className="canvas-image-placeholder"><Icon name="grid"/><span>{block.title}</span><small>Изображение ещё не добавлено</small></div> : <>
       <div className="canvas-block-title">{block.kind === 'heading' ? <h2>{block.content || 'Заголовок раздела'}</h2> : block.kind === 'decoration' ? block.stickerId ? sticker ? <span className="canvas-sticker-art"><img src={sticker.url} alt={sticker.title_ru}/></span> : <span className="canvas-sticker-missing">{block.title}</span> : block.decorationId ? <span className="canvas-decoration-art" style={{ color: block.decorationColor ?? 'var(--ws-decoration)' }}><DecorationArt id={block.decorationId} size={block.decorationSize ?? 56}/></span> : <span className="canvas-decoration">{block.content}</span> : null}</div>
       {block.kind !== 'heading' && block.kind !== 'decoration' && block.kind !== 'text' && block.kind !== 'matching' && <p className="canvas-question"><FormulaText block={block}/></p>}
@@ -546,7 +630,7 @@ export function PreviewCanvas({ material, stickers, worksheetStyle }: { material
   }, [material.pages])
   function render(block: MaterialBlock, index: number) {
     return <CanvasBlock key={block.id} block={block} index={index} selected={false} preview
-      stickers={stickers} onSelect={() => undefined} onMove={() => undefined}/>
+      stickers={stickers}/>
   }
   return <main className="preview-screen"><div className="preview-top"><div><span className="section-kicker">ПРЕДПРОСМОТР</span><h1>{material.title}</h1></div><small>Для сохранения выберите «Экспорт PDF», затем «Сохранить как PDF».</small></div><div className="preview-pages">
     {pages.map(page => <Paper key={page.id} material={material} style={worksheetStyle}

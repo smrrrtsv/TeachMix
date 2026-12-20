@@ -71,18 +71,13 @@
 .paged-paper :is(.preview-title,.preview-meta,.kind-heading,.canvas-question) { break-after: avoid; }
 .paged-paper :is(.canvas-options > span,.matching-card,.sequence-preview li,.formula-view) { break-inside: avoid; }
 .paged-paper .paper-empty { min-height: 100mm; }
-.paper-flow .block-controls {
-  position: absolute;
-  top: 0;
-  left: -60px;
-  right: -60px;
-  pointer-events: none;
-  gap: 2px;
-  z-index: 1;
+.paged-paper :is(.preview-title, .canvas-block-title h2, .matching-exercise > h3) {
+  font-family: var(--ws-heading-font, var(--font-display));
 }
-.paper-flow .block-controls span { display: none; }
-.paper-flow .block-controls button { width: 26px; height: 24px; pointer-events: auto; }
-.paper-flow .block-controls button:last-child { margin-left: auto; }
+.paged-paper :is(.preview-meta, .canvas-text, .canvas-question, .canvas-options > span, .matching-column, .sequence-preview-text, .drag-preview > span) {
+  font-family: var(--ws-body-font, inherit);
+}
+.paged-paper :is(.canvas-question, .canvas-text) .formula-view { font-family: 'DM Sans', 'Segoe UI', sans-serif; }
 .paper-flow :is(.kind-grid-field,.kind-lined-field) > svg { display: block; break-inside: avoid; }
 .paper-flow :is(.kind-grid-field,.kind-lined-field) .canvas-question { margin-bottom: 5px; }
 .worksheet-print .paper-viewport { overflow: visible; }

@@ -76,13 +76,12 @@ export function ThemeSettings({ themeId, overrides, onChange }: ThemeSettingsPro
       <h3 id="theme-settings-title">Цветовая тема</h3>
     </div>
     <div className="theme-preset-grid" role="group" aria-label="Готовые цветовые темы">
-      {worksheetThemes.map((theme) => <button
-        key={theme.id}
+      {worksheetThemes.map((theme) => <div key={theme.id} className="theme-preset-item"><button
         type="button"
         className={'theme-preset' + (activeTheme.id === theme.id ? ' selected' : '')}
         aria-pressed={activeTheme.id === theme.id}
         onClick={() => selectTheme(theme.id)}
-        title={theme.description}
+        aria-describedby={`theme-description-${theme.id}`}
       >
         <span className="theme-preset-swatches" aria-hidden="true">
           <i style={{ backgroundColor: theme.colors.accent }}/>
@@ -90,7 +89,7 @@ export function ThemeSettings({ themeId, overrides, onChange }: ThemeSettingsPro
           <i style={{ backgroundColor: theme.colors.answerLine }}/>
         </span>
         <span>{themeLabels[theme.id]}</span>
-      </button>)}
+      </button><span className="worksheet-tooltip" id={`theme-description-${theme.id}`} role="tooltip">{theme.description}</span></div>)}
     </div>
 
     {pendingTheme && <div className="theme-reset-warning" role="alert" aria-labelledby="theme-reset-title" aria-describedby="theme-reset-description">

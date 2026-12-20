@@ -3,7 +3,7 @@ import type { SVGProps } from 'react'
 export type IconName = 'home' | 'files' | 'pdf' | 'grid' | 'upload' | 'search' | 'plus' | 'arrow' | 'sparkle' | 'book' | 'close' | 'leaf' | 'clock' | 'chevron' | 'trash' | 'more' | 'star' | 'refresh' | 'alert'
   | 'heading' | 'text' | 'formula' | 'cells' | 'ruled' | 'image' | 'divider'
   | 'single-choice' | 'multiple-choice' | 'fill-blanks' | 'matching' | 'sequence'
-  | 'short-answer' | 'drag-drop' | 'long-answer' | 'eye' | 'save' | 'cloud' | 'page' | 'palette'
+  | 'short-answer' | 'drag-drop' | 'long-answer' | 'eye' | 'save' | 'cloud' | 'page' | 'palette' | 'copy' | 'minus'
 
 const paths: Record<IconName, React.ReactNode> = {
   home: <><path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9M9 20v-6h6v6"/></>,
@@ -13,6 +13,8 @@ const paths: Record<IconName, React.ReactNode> = {
   upload: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/></>,
   search: <><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></>,
   plus: <><path d="M12 5v14M5 12h14"/></>,
+  minus: <path d="M5 12h14"/>,
+  copy: <><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 5a1 1 0 0 0-1-1H6a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1"/></>,
   arrow: <><path d="M5 12h14M13 6l6 6-6 6"/></>,
   sparkle: <><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-2-5.8L4 11l6-2.2L12 3Z"/><path d="m19 14 1 2.5 2.5 1-2.5 1L19 21l-1-2.5-2.5-1 2.5-1L19 14Z"/></>,
   book: <><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></>,

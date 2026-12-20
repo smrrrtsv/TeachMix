@@ -28,7 +28,7 @@
 }
 .editor-document-title .editor-wordmark {
   color: var(--navy);
-  font: var(--type-label);
+  font: 800 14px/1.1 var(--font-editorial);
   letter-spacing: 0;
 }
 .editor-wordmark span { color: var(--pink-hover); }
@@ -94,9 +94,12 @@
   padding: var(--space-4) var(--space-3);
   border-color: var(--border);
 }
-.editor-shell :is(.editor-catalog, .editor-inspector, .paper-stage, .preview-screen, .decoration-library-scroll) {
+.editor-shell :is(.editor-catalog, .editor-inspector, .paper-stage, .preview-screen, .preview-pages, .decoration-library-scroll, .decoration-categories) {
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--sky-accent) 46%, var(--border)) transparent;
+  scrollbar-color: color-mix(in srgb, var(--navy) 21%, transparent) transparent;
+}
+.editor-shell :is(.editor-catalog, .editor-inspector, .paper-stage, .preview-screen, .preview-pages, .decoration-library-scroll, .decoration-categories):hover {
+  scrollbar-color: color-mix(in srgb, var(--navy) 48%, transparent) transparent;
 }
 .editor-panel-title { margin: 0 0 var(--space-3); font: var(--type-card); }
 .catalog-group + .catalog-group {
@@ -132,24 +135,84 @@
 
 .editor-shell .editor-workspace { background: var(--sky-wash); }
 .editor-shell .canvas-toolbar { min-height: 44px; padding: 6px var(--space-3); background: var(--surface); }
-.editor-shell .canvas-toolbar strong { font-size: 11px; }
-.editor-shell .paper-stage { padding: var(--space-4); }
+.editor-shell .canvas-toolbar > div:first-child { min-width: 0; }
+.editor-shell .canvas-toolbar strong { max-width: 100%; font-size: 11px; }
+.editor-shell .paper-stage { justify-content: flex-start; padding: var(--space-4); scrollbar-gutter: stable; }
+.editor-shell .paper-stage:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.paper-viewport.editor-paper-viewport { --block-selection: var(--pink-hover); margin-inline: auto; overflow: clip; }
+.editor-paper-viewport .paged-paper { position: absolute; inset: 0 auto auto 0; margin: 0; }
+.editor-shell .editor-paper-viewport .canvas-block.selected {
+  outline: 1px solid var(--block-selection);
+  outline-offset: -1px;
+  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--block-selection) 12%, transparent);
+}
+.editor-shell .editor-paper-viewport .canvas-block:focus-visible { outline: 2px solid var(--focus); }
+
+.editor-shell .page-switcher { flex: none; max-width: 100%; overflow: visible; }
+.page-switcher select, .worksheet-font-field select {
+  min-width: 0;
+  min-height: 28px;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--navy);
+  font: var(--type-label);
+}
+.page-switcher select { border-color: var(--pink-soft); background: var(--pink-wash); }
+.editor-shell :is(.page-switcher button, .worksheet-zoom button, .block-actions button) {
+  min-width: 28px;
+  min-height: 28px;
+  display: inline-grid;
+  place-items: center;
+  padding: 2px 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--navy);
+  font: var(--type-label);
+  cursor: pointer;
+}
+.editor-shell :is(.page-switcher, .worksheet-zoom, .block-actions) button:enabled:hover { background: var(--sky); }
+.editor-shell :is(.page-switcher, .worksheet-zoom, .block-actions) button:disabled { opacity: .46; cursor: default; }
+.editor-shell :is(.page-switcher, .worksheet-zoom, .block-actions) svg { width: 14px; height: 14px; color: currentColor; }
+.previous-page svg { transform: rotate(180deg); }
 .editor-shell .workspace-footer {
   padding: var(--space-1) var(--space-3);
   min-height: var(--control-sm);
   justify-content: flex-start;
+  flex-wrap: wrap;
   background: var(--surface);
   font: var(--type-label);
 }
-.workspace-footer > span:first-child { white-space: nowrap; }
-.workspace-footer .workspace-audience {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.workspace-footer > span { white-space: nowrap; }
+.worksheet-zoom { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-inline-start: auto; }
+.worksheet-zoom output { min-width: 4ch; text-align: center; font-variant-numeric: tabular-nums; }
+.editor-shell .worksheet-zoom button[aria-pressed=true] { border-color: var(--pink-soft); background: var(--pink-wash); }
+.block-actions { position: relative; display: flex; gap: 5px; }
+.move-up svg { transform: rotate(-90deg); }
+.move-down svg { transform: rotate(90deg); }
+.worksheet-tooltip {
+  position: absolute;
+  z-index: var(--layer-sticky);
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--navy);
+  color: var(--white);
+  font: var(--type-caption);
+  overflow-wrap: anywhere;
+  visibility: hidden;
+  pointer-events: none;
 }
-.workspace-block-count { margin-left: auto; text-align: right; }
-.workspace-block-count strong { color: var(--ink); }
+.block-action .worksheet-tooltip { top: calc(100% + 4px); left: 0; width: max-content; max-width: 100%; }
+.block-action:is(:hover, :has(button:focus-visible)) .worksheet-tooltip,
+.theme-preset-item:is(:hover, :has(button:focus-visible)) .worksheet-tooltip { visibility: visible; }
+.worksheet-typography { display: grid; gap: var(--space-2); padding-block: var(--space-3); border-bottom: 1px solid var(--border); }
+.worksheet-typography h3 { margin: 0; font: var(--type-card); }
+.worksheet-font-field { display: grid; gap: 4px; }
+.worksheet-font-sample { padding: 4px 7px; border-radius: var(--radius-sm); background: var(--sky-wash); color: var(--navy); font-size: 14px; }
+.worksheet-typography > button { justify-self: start; }
+.worksheet-typography > button:disabled { opacity: .55; cursor: default; }
 .editor-shell > .preview-screen {
   flex: 1 1 0;
   min-height: 0;

@@ -65,6 +65,8 @@ export type WorksheetThemeColors = {
   decoration: string
 }
 export type WorksheetThemeOverrides = Partial<WorksheetThemeColors>
+export type WorksheetFont = 'manrope' | 'playfair' | 'arial' | 'georgia'
+export type WorksheetTypography = Partial<Record<'heading' | 'body', WorksheetFont>>
 
 export type MaterialMeta = {
   id: string
@@ -82,6 +84,7 @@ export type WorksheetMaterial = MaterialMeta & {
   page: { format: 'A4'; orientation: PageOrientation }
   theme: string
   themeOverrides?: WorksheetThemeOverrides
+  typography?: WorksheetTypography
   pages: WorksheetPage[]
 }
 

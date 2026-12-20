@@ -1,6 +1,7 @@
 import { fitFormulas } from '../pdf/printWorksheet'
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { WorksheetMaterial } from '../materials/types'
+import { getWorksheetFont } from '../materials/typography'
 import './Paper.css'
 
 type Props = {
@@ -10,14 +11,21 @@ type Props = {
   decorations: ReactNode
   pageNumber?: number
   onClear?: () => void
+  editorZoom?: number | 'fit'
+  onScale?: (percent: number) => void
 }
 
-export function Paper({ material, style, children, decorations, pageNumber, onClear }: Props) {
+export function Paper({ material, style, children, decorations, pageNumber, onClear, editorZoom, onScale }: Props) {
   const viewport = useRef<HTMLDivElement>(null)
   const flow = useRef<HTMLDivElement>(null)
   const [count, setCount] = useState(1)
   const landscape = material.page.orientation === 'landscape'
   const meta = [material.subject, material.topic, material.audience].filter(Boolean).join(' · ')
+  const paperStyle = {
+    ...style,
+    '--ws-heading-font': getWorksheetFont(material.typography?.heading)?.family,
+    '--ws-body-font': getWorksheetFont(material.typography?.body)?.family,
+  } as CSSProperties
 
   useLayoutEffect(() => {
     const host = viewport.current!
@@ -27,18 +35,29 @@ export function Paper({ material, style, children, decorations, pageNumber, onCl
     const decorationsBox = paper.querySelector<HTMLElement>('.paper-decorations')!
     const frame = paper.querySelector<HTMLElement>('.paper-frame')!
     const vertical = CSS.supports('column-wrap: wrap')
+    const stage = editorZoom === undefined ? null : host.parentElement
     function layout() {
       const size = getComputedStyle(frame)
       const width = parseFloat(size.width)
       const height = parseFloat(size.height)
-      const scale = Math.min(1, host.clientWidth / width)
-      paper.style.transform = `scale(${scale})`
+      const stageStyle = stage && getComputedStyle(stage)
+      const availableWidth = stage && stageStyle
+        ? stage.clientWidth - parseFloat(stageStyle.paddingLeft) - parseFloat(stageStyle.paddingRight)
+        : host.clientWidth
+      const fitScale = Math.max(1, availableWidth) / width
+      const scale = typeof editorZoom === 'number' ? editorZoom / 100 : stage ? fitScale : Math.min(1, fitScale)
       const gap = parseFloat(getComputedStyle(body).rowGap)
       const gutter = parseFloat(getComputedStyle(paper).getPropertyValue('--gap'))
       const pages = vertical ? Math.round((body.offsetHeight + gap) / (height + gutter))
         : Math.round((body.scrollWidth + gap) / (width + gutter))
-      setCount(Math.max(1, pages))
-      host.style.height = Math.ceil((vertical ? body.offsetHeight + gap - gutter : height) * scale) + 'px'
+      const pageCount = Math.max(1, pages)
+      setCount(pageCount)
+      paper.style.transform = `scale(${scale})`
+      if (stage) {
+        host.style.width = Math.ceil((vertical ? width : pageCount * (width + gutter) - gutter) * scale) + 'px'
+        if (editorZoom === 'fit') onScale?.(Math.round(scale * 100))
+      }
+      host.style.height = Math.ceil((vertical ? pageCount * (height + gutter) - gutter : height) * scale) + 'px'
     }
     function fitMath() {
       fitFormulas(body, decorationsBox.clientHeight)
@@ -51,7 +70,7 @@ export function Paper({ material, style, children, decorations, pageNumber, onCl
       cancelAnimationFrame(pendingFrame)
       pendingFrame = requestAnimationFrame(layout)
     })
-    observer.observe(host)
+    observer.observe(stage ?? host)
     observer.observe(body)
     if (!vertical) for (const child of body.children) observer.observe(child)
     document.fonts.addEventListener('loadingdone', fitMath)
@@ -62,12 +81,12 @@ export function Paper({ material, style, children, decorations, pageNumber, onCl
       document.fonts.removeEventListener('loadingdone', fitMath)
       body.removeEventListener('load', layout, true)
     }
-  }, [children, landscape])
+  }, [children, landscape, editorZoom, onScale])
 
-  return <div ref={viewport} className="paper-viewport">
-    <article className={`worksheet-paper paged-paper ${material.page.orientation}`} style={style}
-      aria-label={landscape ? 'A4, альбомная' : 'A4, книжная'}
-      onClick={e => { if (!(e.target as Element).closest('.canvas-block')) onClear?.() }}>
+  return <div ref={viewport} className={`paper-viewport${editorZoom === undefined ? '' : ' editor-paper-viewport'}`}
+    onClick={onClear && (event => { if (!(event.target as Element).closest('.canvas-block')) onClear() })}>
+    <article className={`worksheet-paper paged-paper ${material.page.orientation}`} style={paperStyle}
+      aria-label={landscape ? 'A4, альбомная' : 'A4, книжная'}>
       <div className="paper-frames" aria-hidden="true">
         {Array.from({ length: count }, (_, i) => <div className="paper-frame" key={i}>
           <span className="paper-page-number">
