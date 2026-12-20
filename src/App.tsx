@@ -14,6 +14,7 @@ import type { User } from '@supabase/supabase-js'
 import { supabase } from './lib/supabase'
 import { Login, Profile } from './components/Account'
 import * as cloud from './materials/cloud'
+import { cleanUnusedCovers, CoverUrls, saveCover } from './materials/covers'
 import type { Material } from './materials/activity'
 import './App.css'
 import './components/Controls.css'
@@ -45,6 +46,8 @@ function Workspace({ user }: { user: User }) {
   const [isFormatPickerOpen, setIsFormatPickerOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [materials, setMaterials] = useState<Material[]>([])
+  const [covers, setCovers] = useState(new Map<string, string>())
+  const [coverUrls] = useState(() => new CoverUrls(owner))
   const [currentMaterial, setCurrentMaterial] = useState<Material | null>(null)
   const [storageError, setStorageError] = useState('')
   const [wizardError, setWizardError] = useState('')
@@ -59,9 +62,11 @@ function Workspace({ user }: { user: User }) {
 
   useEffect(() => {
     let active = true
-    void cloud.listMaterials(owner).then(({ docs, imported }) => {
+    void cloud.listMaterials(owner).then(({ docs, imported, covers: paths }) => {
       if (!active) return
       setMaterials(docs)
+      setCovers(paths)
+      void cleanUnusedCovers(owner).catch(() => {})
       const restored = docs.find(doc => doc.id === sessionStorage.getItem('editor:'+owner))
       if (restored && restored.type !== 'worksheet') {
         returnSection.current = 'materials'
@@ -81,7 +86,9 @@ function Workspace({ user }: { user: User }) {
     setLoading(true)
     try {
       await cloud.importLocal(owner, local)
-      setMaterials((await cloud.listMaterials(owner)).docs)
+      const { docs, covers: paths } = await cloud.listMaterials(owner)
+      setMaterials(docs)
+      setCovers(paths)
       setStorageError('')
       setLocal([])
       setNotice('Импорт завершён. Ранее импортированные листы пропущены. Локальные оригиналы сохранены.')
@@ -115,8 +122,17 @@ function Workspace({ user }: { user: User }) {
     if (type === 'worksheet') openWorksheetWizard()
     else void createMaterial(createActivity(type))
   }
-  const openCopy = (material: Material) => {
+  const rememberCover = (id: string, path: string | null) => {
+    setCovers(current => {
+      const next = new Map(current)
+      if (path) next.set(id, path)
+      else next.delete(id)
+      return next
+    })
+  }
+  const openCopy = (material: Material, path?: string | null) => {
     setMaterials(current => [material, ...current])
+    if (path) rememberCover(material.id, path)
     setCurrentMaterial(material)
     returnSection.current = 'materials'
     setSearch('')
@@ -138,7 +154,19 @@ function Workspace({ user }: { user: User }) {
     try {
       await cloud.removeMaterial(owner, materialId)
       setMaterials(current => current.filter(item => item.id !== materialId))
+      rememberCover(materialId, null)
+      void cleanUnusedCovers(owner).catch(() => {})
     } catch { throw new Error('Не удалось удалить материал из облака. Повторите попытку.') }
+  }
+  const persistCover = (id: string, previous: string | null, blob: Blob | null) => {
+    const write = queue.current.then(async () => {
+      const path = await saveCover(owner, id, previous, blob)
+      rememberCover(id, path)
+      if (previous) coverUrls.invalidate(previous)
+      void cleanUnusedCovers(owner).catch(() => {})
+    })
+    queue.current = write.catch(() => {})
+    return write
   }
   const openMaterial = (material: Material) => { returnSection.current = activeSection; setCurrentMaterial(material); setMode('editor') }
   const exitEditor = () => { setMode('app'); setActiveSection(returnSection.current); setCurrentMaterial(null) }
@@ -164,9 +192,10 @@ function Workspace({ user }: { user: User }) {
           <button onClick={importDocuments}>Импортировать</button><button onClick={() => setLocal([])}>Позже</button>
         </div>}
         {notice && <p className="cloud-note" role="status">{notice}</p>}
-        {activeSection === 'home' ? <HomePage search={search} materials={materials} onCreate={openFormatPicker} onFormat={choose} onTemplates={() => navigate('templates')} onMaterials={() => navigate('materials')} onOpenMaterial={openMaterial}/> : activeSection === 'import' ? <SimplePage {...sections.import}/> :
+        {activeSection === 'home' ? <HomePage search={search} materials={materials} covers={covers} coverUrls={coverUrls} onCreate={openFormatPicker} onFormat={choose} onTemplates={() => navigate('templates')} onMaterials={() => navigate('materials')} onOpenMaterial={openMaterial}/> : activeSection === 'import' ? <SimplePage {...sections.import}/> :
           <MaterialsPage key={activeSection} section={activeSection} owner={owner} search={search}
             onSearchChange={setSearch} materials={materials} onCreate={openFormatPicker} onOpen={openMaterial}
+            covers={covers} coverUrls={coverUrls} onCover={persistCover}
             onCopy={openCopy} onRename={persistMaterial} onDelete={deleteMaterial}/>}
         </>}
       </div>

@@ -1,0 +1,40 @@
+.cover-dialog {
+  position: fixed;
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: clamp(16px, 3vh, 24px);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  background: var(--surface);
+  color: var(--navy);
+  font: var(--type-body);
+}
+.cover-dialog h2 { margin: 0 42px 2px 0; font: var(--type-section); }
+.cover-document, .cover-hint { margin: 0 0 var(--space-2); overflow-wrap: anywhere; }
+.cover-document, .cover-hint, .cover-zoom { font: var(--type-caption); }
+.cover-drop {
+  width: min(100%, max(240px, 56vh));
+  margin: 0 auto var(--space-2);
+  border: 1px dashed var(--border);
+  padding: 3px;
+  border-radius: var(--radius-md);
+}
+.cover-drop canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--pink-bg);
+  border-radius: var(--radius-sm);
+  cursor: grab;
+  touch-action: none;
+}
+.cover-drop canvas:active { cursor: grabbing; }
+.cover-drop canvas:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+.cover-zoom { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-2) 0; }
+.cover-zoom input { flex: 1; min-width: 0; accent-color: var(--pink-hover); }
+.cover-zoom output { min-width: 5ch; text-align: right; }
+.cover-tools, .cover-footer { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+.cover-footer { justify-content: flex-end; margin-top: var(--space-3); }
+.cover-dialog [role=alert], .cover-dialog [role=status] { margin: var(--space-2) 0 0; font: var(--type-caption); }

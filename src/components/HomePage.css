@@ -137,6 +137,7 @@
 }
 
 .home-recent-item:hover { background: var(--surface-hover); }
+.home-recent-item { min-height: calc(var(--control-md) + 2 * var(--space-2)); }
 .home-recent-item > svg { width: 16px; height: 16px; color: var(--muted); }
 
 .home-material-icon, .home-template-icon {

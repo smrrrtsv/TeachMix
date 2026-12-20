@@ -9,6 +9,7 @@ export type Publication = {
   revision: string
   author: string
   published_at: string
+  cover_path: string | null
 }
 
 export async function listLibrary(owner: string) {
@@ -18,7 +19,7 @@ export async function listLibrary(owner: string) {
     (async () => {
       for (let start = 0; ; ) {
         const { data, error } = await client().from('library_publications')
-          .select('material_id,title,subject,format,revision,author,published_at')
+          .select('material_id,title,subject,format,revision,author,published_at,cover_path')
           .order('material_id').range(start, start + 499)
         if (error) throw error
         if (!data.length) return
@@ -77,8 +78,8 @@ export async function readPublication(p: Publication) {
   return doc
 }
 
-export async function copyPublication(p: Publication) {
-  const { data, error } = await client().rpc('copy_publication', { doc_id: p.material_id, expected: p.revision })
+export async function copyMaterial(id: string, revision?: string) {
+  const { data, error } = await client().rpc('copy_material', { doc_id: id, publication_revision: revision ?? null })
   if (error) throw error
-  return data as Material
+  return data as { content: Material; cover_path: string | null }
 }

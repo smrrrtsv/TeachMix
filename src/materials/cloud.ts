@@ -9,14 +9,16 @@ function fields(doc: Material) {
 export async function listMaterials(owner: string) {
   const docs: Material[] = []
   const imported = new Set<string>()
+  const covers = new Map<string, string>()
   for (;;) {
-    const { data, error } = await client().from('materials').select('content,local_id')
+    const { data, error } = await client().from('materials').select('content,local_id,cover_path')
       .eq('owner_id', owner).order('updated_at', { ascending: false }).order('id')
       .range(docs.length, docs.length + 49)
     if (error) throw error
-    if (!data.length) return { docs, imported }
+    if (!data.length) return { docs, imported, covers }
     for (const row of data) {
       docs.push(row.content as Material)
+      if (row.cover_path) covers.set((row.content as Material).id, row.cover_path)
       if (row.local_id) imported.add(row.local_id)
     }
   }

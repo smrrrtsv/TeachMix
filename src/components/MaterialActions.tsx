@@ -10,9 +10,10 @@ export function MaterialActions({ title, actions, disabled }: {
 }) {
   const id = useId()
   const panel = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
 
   return <>
-    <button type="button" className="secondary-button catalog-more" popoverTarget={id}
+    <button ref={trigger} type="button" className="secondary-button catalog-more" popoverTarget={id}
       disabled={disabled} aria-label={`Действия с материалом «${title}»`}>
       <Icon name="more"/>
     </button>
@@ -22,7 +23,7 @@ export function MaterialActions({ title, actions, disabled }: {
         if (event.currentTarget.matches(':popover-open')) event.currentTarget.querySelector('button')?.focus()
       }}>
       {actions.map(action => <button key={action.label} type="button" className={action.danger ? 'catalog-danger' : undefined}
-        onClick={() => { panel.current?.hidePopover(); action.select() }}>
+        onClick={() => { panel.current?.hidePopover(); trigger.current?.focus(); action.select() }}>
         {action.danger && <Icon name="trash"/>}{action.label}
       </button>)}
     </div>

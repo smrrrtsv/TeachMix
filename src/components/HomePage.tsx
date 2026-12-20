@@ -1,6 +1,8 @@
 import { FormatCard } from './FormatCard'
 import { formats, type Format } from './formats'
-import { Icon, type IconName } from './Icon'
+import { Icon } from './Icon'
+import { MaterialCover } from './MaterialCover'
+import type { CoverUrls } from '../materials/covers'
 import type { Material } from '../materials/activity'
 import { templates } from '../materials/templates'
 import './HomePage.css'
@@ -14,6 +16,8 @@ const templateCountLabel = templatePlural === 'one'
 type HomePageProps = {
   search: string
   materials: Material[]
+  covers: ReadonlyMap<string, string>
+  coverUrls: CoverUrls
   onCreate: () => void
   onFormat: (type: Format['id']) => void
   onTemplates: () => void
@@ -21,14 +25,7 @@ type HomePageProps = {
   onOpenMaterial: (material: Material) => void
 }
 
-const materialIcons: Record<Material['type'], IconName> = {
-  worksheet: 'files',
-  cards: 'grid',
-  quiz: 'book',
-  interactive: 'sparkle',
-}
-
-export function HomePage({ search, materials, onCreate, onFormat, onTemplates, onMaterials, onOpenMaterial }: HomePageProps) {
+export function HomePage({ search, materials, covers, coverUrls, onCreate, onFormat, onTemplates, onMaterials, onOpenMaterial }: HomePageProps) {
   const query = search.trim().toLowerCase()
   const visibleFormats = formats.filter((format) => `${format.title} ${format.description}`.toLowerCase().includes(query))
 
@@ -79,9 +76,7 @@ export function HomePage({ search, materials, onCreate, onFormat, onTemplates, o
                 return (
                   <li key={material.id}>
                     <button type="button" className="home-recent-item" onClick={() => onOpenMaterial(material)}>
-                      <span className={`home-material-icon ${material.type}`}>
-                        <Icon name={materialIcons[material.type] ?? 'files'} />
-                      </span>
+                      <MaterialCover type={material.type} path={covers.get(material.id)} urls={coverUrls} compact/>
                       <span className="home-material-copy">
                         <strong>{material.title || 'Без названия'}</strong>
                         {details && <small>{details}</small>}

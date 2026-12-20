@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { names, normalize, type Material } from '../materials/activity'
 import { createMaterial } from '../materials/cloud'
+import { assertCoverAccount, cleanUnusedCovers, type CoverUrls } from '../materials/covers'
 import { duplicate, templates } from '../materials/templates'
-import { copyPublication, listLibrary, manageLibrary, publicationIssue, readPublication, toggleFavorite, type Publication } from '../materials/library'
+import { copyMaterial, listLibrary, manageLibrary, publicationIssue, readPublication, toggleFavorite, type Publication } from '../materials/library'
+import { CoverDialog } from './CoverDialog'
 import { MaterialActions, type MaterialAction } from './MaterialActions'
 import { MaterialCover } from './MaterialCover'
 import { Icon } from './Icon'
@@ -20,11 +22,14 @@ type Props = {
   section: keyof typeof titles
   owner: string
   materials: Material[]
+  covers: ReadonlyMap<string, string>
+  coverUrls: CoverUrls
   search: string
   onSearchChange: (value: string) => void
   onCreate: () => void
   onOpen: (doc: Material) => void
-  onCopy: (doc: Material) => void
+  onCopy: (doc: Material, path?: string | null) => void
+  onCover: (id: string, previous: string | null, blob: Blob | null) => Promise<void>
   onRename: (doc: Material) => Promise<void>
   onDelete: (id: string) => Promise<void>
 }
@@ -44,7 +49,7 @@ const publicAuthor = (author: string) => author.trim() && !author.includes('@') 
 const emptyLibrary = { publications: new Map<string, Publication>(), favorites: new Set<string>() }
 const catalogPlural = new Intl.PluralRules('ru')
 
-export function MaterialsPage({ section, owner, materials, search, onSearchChange, onCreate, onOpen, onCopy, onRename, onDelete }: Props) {
+export function MaterialsPage({ section, owner, materials, covers, coverUrls, search, onSearchChange, onCreate, onOpen, onCopy, onCover, onRename, onDelete }: Props) {
   const isTemplate = section === 'templates'
   const [library, setLibrary] = useState(emptyLibrary)
   const [loading, setLoading] = useState(!isTemplate)
@@ -58,6 +63,7 @@ export function MaterialsPage({ section, owner, materials, search, onSearchChang
   const [sort, setSort] = useState('date')
   const [preview, setPreview] = useState<{ doc: Material; publication: Publication }>()
   const [pending, setPending] = useState<{ doc: Material; action: Action }>()
+  const [coverEdit, setCoverEdit] = useState<{ doc: Material; path: string | null }>()
   const dialog = useRef<HTMLDialogElement>(null)
   const { publications, favorites } = library
 
@@ -91,9 +97,16 @@ export function MaterialsPage({ section, owner, materials, search, onSearchChang
   }
 
   async function createCopy(doc: Material) {
-    const copy = duplicate(doc, isTemplate)
+    if (!isTemplate) return copySaved(doc.id)
+    const copy = duplicate(doc, true)
     await createMaterial(owner, copy)
     onCopy(copy)
+  }
+
+  async function copySaved(id: string, revision?: string) {
+    await assertCoverAccount(owner)
+    const { content, cover_path } = await copyMaterial(id, revision)
+    onCopy(content, cover_path)
   }
 
   async function confirmAction(doc: Material, action: Action, title: string) {
@@ -112,7 +125,10 @@ export function MaterialsPage({ section, owner, materials, search, onSearchChang
       })
       setNotice('Материал удалён.')
     } else {
-      await manageLibrary(doc, action, publications.get(doc.id)?.revision)
+      const publication = publications.get(doc.id)
+      await manageLibrary(doc, action, publication?.revision)
+      if (publication?.cover_path) coverUrls.invalidate(publication.cover_path)
+      if (action !== 'publish') void cleanUnusedCovers(owner).catch(() => {})
       setNotice(action === 'withdraw' ? 'Публикация снята.' : 'Материал опубликован в общей библиотеке.')
       refresh()
     }
@@ -221,14 +237,17 @@ export function MaterialsPage({ section, owner, materials, search, onSearchChang
           else if (doc) onOpen(doc)
         }
         const menu: MaterialAction[] = [{ label: 'Создать копию', select: () => void run(async () => {
-          if (p) { await readPublication(p); onCopy(await copyPublication(p)) }
+          if (p) { await readPublication(p); await copySaved(p.material_id, p.revision) }
           else if (doc) await createCopy(doc)
         }) }]
         if (doc && !isTemplate) {
           const ownAction = (action: Action): MaterialAction => ({
             label: actions[action], select: () => ask(doc, action), danger: action === 'delete',
           })
-          menu.unshift(ownAction('rename'))
+          menu.unshift(ownAction('rename'), { label: 'Изменить обложку', select: () => {
+            setNotice('')
+            setCoverEdit({ doc, path: covers.get(id) ?? null })
+          } })
           if (!unavailable) {
             menu.push(ownAction(published ? 'update' : 'publish'))
             if (published) menu.push(ownAction('withdraw'))
@@ -237,7 +256,7 @@ export function MaterialsPage({ section, owner, materials, search, onSearchChang
         }
         return <article key={id} className="material-card">
           <div className="catalog-art">
-            <MaterialCover type={type}/>
+            <MaterialCover type={type} path={isTemplate ? null : p ? p.cover_path : covers.get(id)} urls={coverUrls}/>
             {!isTemplate && <button type="button" className="library-star" disabled={busy || unavailable} aria-pressed={favorite}
               aria-label={`Избранное — ${label}`} title={favorite ? 'Убрать из избранного' : 'Добавить в избранное'}
               onClick={() => void run(async () => {
@@ -277,7 +296,12 @@ export function MaterialsPage({ section, owner, materials, search, onSearchChang
     </div>)}
     {preview && <LibraryPreview doc={preview.doc} busy={busy} error={error}
       onClose={() => { setPreview(undefined); setError('') }}
-      onCopy={() => void run(async () => onCopy(await copyPublication(preview.publication)))}/>}
+      onCopy={() => void run(() => copySaved(preview.publication.material_id, preview.publication.revision))}/>}
+    {coverEdit && <CoverDialog doc={coverEdit.doc} path={coverEdit.path} urls={coverUrls}
+      onClose={() => setCoverEdit(undefined)} onSave={async blob => {
+        await onCover(coverEdit.doc.id, coverEdit.path, blob)
+        setNotice(blob ? 'Обложка сохранена.' : 'Стандартная обложка восстановлена.')
+      }}/>}
     {pending && <dialog ref={dialog} className="delete-confirmation-dialog library-dialog" aria-labelledby="library-action-title"
       onCancel={event => { if (busy) event.preventDefault(); else { setPending(undefined); setError('') } }}>
       <form onSubmit={event => {
