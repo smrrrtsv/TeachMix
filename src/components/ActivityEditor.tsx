@@ -340,7 +340,7 @@ export function ActivityEditor({ initial, onPersist, onExit }: Props) {
             disabled={busy || !doc.items.length || (includeKey && !!issue)}
             onClick={() =>
               run(() =>
-                printWorksheet({ format: 'A4', orientation: 'portrait' }, <ActivityPaper doc={doc} includeKey={includeKey} />),
+                printWorksheet({ format: 'A4', orientation: 'portrait' }, doc.title, <ActivityPaper doc={doc} includeKey={includeKey} />, names[doc.type]),
               )
             }
           >

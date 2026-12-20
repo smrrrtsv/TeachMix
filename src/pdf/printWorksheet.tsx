@@ -6,13 +6,21 @@ import './printWorksheet.css'
 
 export function fitFormulas(container: HTMLElement, availableHeight: number) {
   for (const formula of container.querySelectorAll<HTMLElement>('.formula-view')) {
-    const width = formula.closest('p, div, article')!.clientWidth
+    const width = formula.closest('p, h2, div, article')!.clientWidth
     const scale = Math.min(1, (width - 2) / formula.offsetWidth, (availableHeight - 80) / formula.offsetHeight)
     if (scale > 0) formula.style.zoom = String(scale)
   }
 }
 
-export async function printWorksheet(page: WorksheetMaterial['page'], preview: ReactNode, marginMm = 12) {
+function pdfTitle(title: string, fallback: string) {
+  const clean = title.replace(/[<>:"/\\|?*]|\p{Cc}/gu, ' ')
+    .replace(/\s+/g, ' ').trim().replace(/\.pdf$/i, '')
+  const stem = [...clean].slice(0, 100).join('').replace(/[. ]+$/, '')
+  if (!stem) return fallback
+  return /^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\.|$)/i.test(stem) ? '_' + stem : stem
+}
+
+export async function printWorksheet(page: WorksheetMaterial['page'], title: string, preview: ReactNode, fallbackTitle: string, marginMm = 12) {
   const host = document.createElement('div')
   host.className = 'worksheet-print'
   const landscape = page.orientation === 'landscape'
@@ -22,8 +30,15 @@ export async function printWorksheet(page: WorksheetMaterial['page'], preview: R
 
   try {
     // Mount a snapshot so the editor and its focus/history stay intact.
+    // Empty margin boxes suppress Chromium's generated headers and footers
+    // while keeping the page margins on automatic continuation pages.
     flushSync(() => root.render(<>
-      <style>{`@media print { @page { size: A4 ${page.orientation === 'landscape' ? 'landscape' : 'portrait'}; margin: ${marginMm}mm; } }`}</style>
+      <style>{`@media print { @page {
+        size: A4 ${landscape ? 'landscape' : 'portrait'};
+        margin: ${marginMm}mm;
+        @top-center { content: ""; }
+        @bottom-center { content: ""; }
+      } }`}</style>
       {preview}
     </>))
 
@@ -37,7 +52,20 @@ export async function printWorksheet(page: WorksheetMaterial['page'], preview: R
     ])
 
     fitFormulas(host, ((landscape ? 210 : 297) - 2 * marginMm) * 96 / 25.4)
-    window.print()
+    // Keep the title and snapshot alive until the dialog is closed, including cancel.
+    const originalTitle = document.title
+    const printEvents = new AbortController()
+    try {
+      const closed = new Promise<void>(resolve => {
+        window.addEventListener('afterprint', () => resolve(), { once: true, signal: printEvents.signal })
+      })
+      document.title = pdfTitle(title, fallbackTitle)
+      window.print()
+      await closed
+    } finally {
+      printEvents.abort()
+      document.title = originalTitle
+    }
   } finally {
     root.unmount()
     host.remove()

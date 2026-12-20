@@ -139,24 +139,6 @@ export function EditorScreen({ initialMaterial, onPersist, onExit }: { initialMa
     markChanged()
   }
 
-  const handleKey = useEffectEvent((event: KeyboardEvent) => {
-    if (event.defaultPrevented || event.isComposing || event.altKey || decorationPicker) return
-    if (!event.ctrlKey && !event.metaKey) return
-    const target = event.target
-    if (target instanceof HTMLElement && (target.isContentEditable ||
-      target.matches('math-field, textarea, input:not([type]), input[type="text"], input[type="search"], input[type="number"]'))) return
-    const z = event.code === 'KeyZ' || event.key.toLowerCase() === 'z'
-    const y = event.ctrlKey && !event.shiftKey && (event.code === 'KeyY' || event.key.toLowerCase() === 'y')
-    if (!z && !y) return
-    event.preventDefault()
-    navigateHistory(y || event.shiftKey)
-  })
-
-  useEffect(() => {
-    window.addEventListener('keydown', handleKey)
-    return () => window.removeEventListener('keydown', handleKey)
-  }, [])
-
   const updateBlock = (blockId: string, updater: (block: MaterialBlock) => MaterialBlock, typing = false) => updateMaterial((current) => ({
     ...current, pages: current.pages.map((page) => page.id === pageId ? { ...page, blocks: page.blocks.map((block) => block.id === blockId ? updater(block) : block) } : page),
   }), typing)
@@ -194,6 +176,37 @@ export function EditorScreen({ initialMaterial, onPersist, onExit }: { initialMa
     updateMaterial((current) => ({ ...current, pages: current.pages.map((page) => page.id === pageId ? { ...page, blocks: withDecorationLayers(page.blocks.filter((item) => item.id !== blockId)) } : page) }))
     if (selectedBlockId === blockId) setSelectedBlockId(null)
   }
+  const handleKey = useEffectEvent((event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.isComposing || event.altKey || decorationPicker) return
+    if (event.key === 'Delete') {
+      if (!selectedBlock || preview || pdfStatus === 'preparing' || event.repeat ||
+        event.ctrlKey || event.metaKey || event.shiftKey || document.designMode === 'on' ||
+        document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return
+      const target = event.composedPath()[0]
+      const stage = stageRef.current
+      if (!(target instanceof HTMLElement) || target.isContentEditable ||
+        (target !== document.body && target !== stage &&
+          !(target.matches('.canvas-block') && stage?.contains(target)))) return
+      event.preventDefault()
+      removeBlock(selectedBlock.id)
+      return
+    }
+    if (!event.ctrlKey && !event.metaKey) return
+    const target = event.target
+    if (target instanceof HTMLElement && (target.isContentEditable ||
+      target.matches('math-field, textarea, input:not([type]), input[type="text"], input[type="search"], input[type="number"]'))) return
+    const z = event.code === 'KeyZ' || event.key.toLowerCase() === 'z'
+    const y = event.ctrlKey && !event.shiftKey && (event.code === 'KeyY' || event.key.toLowerCase() === 'y')
+    if (!z && !y) return
+    event.preventDefault()
+    navigateHistory(y || event.shiftKey)
+  })
+
+  useEffect(() => {
+    window.addEventListener('keydown', handleKey)
+    return () => window.removeEventListener('keydown', handleKey)
+  }, [])
+
   const chooseDecoration = (asset: StickerAsset) => {
     const targetBlockId = decorationPicker?.targetBlockId
     if (targetBlockId) {
@@ -251,9 +264,9 @@ export function EditorScreen({ initialMaterial, onPersist, onExit }: { initialMa
     if (pdfStatus === 'preparing' || printablePages.length === 0 || unresolvedStickers) return
     setPdfStatus('preparing')
     try {
-      await printWorksheet(material.page, (
+      await printWorksheet(material.page, material.title, (
         <PreviewCanvas material={material} stickers={stickerCatalog?.stickers ?? []} worksheetStyle={worksheetStyle}/>
-      ), 17)
+      ), 'Новый рабочий лист', 17)
       setPdfStatus('idle')
     } catch (error) {
       console.error('[Worksheet Studio] Print failed', error)
@@ -342,7 +355,7 @@ export function EditorScreen({ initialMaterial, onPersist, onExit }: { initialMa
                 <BlockAction icon="arrow" className="move-up" label="Переместить блок вверх" disabled={moveTarget(-1) < 0} onClick={() => moveBlock(-1)}/>
                 <BlockAction icon="arrow" className="move-down" label="Переместить блок вниз" disabled={moveTarget(1) < 0} onClick={() => moveBlock(1)}/>
                 <BlockAction icon="copy" label="Дублировать блок" onClick={() => duplicateBlock(selectedBlock)}/>
-                <BlockAction icon="trash" label="Удалить блок" onClick={() => removeBlock(selectedBlock.id)}/>
+                <BlockAction icon="trash" label="Удалить блок" shortcut="Delete" onClick={() => removeBlock(selectedBlock.id)}/>
               </div>
               <BlockInspector key={selectedBlock.id} block={selectedBlock} stickers={stickerCatalog?.stickers ?? []} onChange={(next, typing) => updateBlock(selectedBlock.id, () => next, typing)} onChooseImage={() => fileInput.current?.click()} onOpenDecorationLibrary={() => { setDecorationNotice(''); setDecorationPicker({ targetBlockId: selectedBlock.id }) }}/>
             </> : <>
@@ -462,10 +475,10 @@ function PageInspector({ material, onChange }: { material: WorksheetMaterial; on
   </div>
 }
 
-function BlockAction({ icon, label, className, disabled, onClick }: { icon: IconName; label: string; className?: string; disabled?: boolean; onClick: () => void }) {
+function BlockAction({ icon, label, className, disabled, shortcut, onClick }: { icon: IconName; label: string; className?: string; disabled?: boolean; shortcut?: string; onClick: () => void }) {
   return <span className="block-action">
-    <button type="button" className={className} aria-label={label} disabled={disabled} onClick={onClick}><Icon name={icon}/></button>
-    <span className="worksheet-tooltip" aria-hidden="true">{label}</span>
+    <button type="button" className={className} aria-label={label} aria-keyshortcuts={shortcut} disabled={disabled} onClick={onClick}><Icon name={icon}/></button>
+    <span className="worksheet-tooltip" aria-hidden="true">{label}{shortcut && ` (${shortcut})`}</span>
   </span>
 }
 
@@ -479,8 +492,8 @@ function BlockInspector({ block, stickers, onChange, onChooseImage, onOpenDecora
       <FormulaEditor value={block.content} onChange={content => set({ content }, true)}/>
     </>}
     {writing && <WritingSettings block={block} set={set}/>}
-    {(block.kind === 'text' || isQuestion) && <TextWithFormulas block={block} question={isQuestion} onChange={set}/>}
-    {block.kind === 'heading' && <label className="field-label">Текст заголовка<textarea rows={5} value={block.content} onChange={event => set({ content: event.target.value })}/></label>}
+    {(block.kind === 'text' || block.kind === 'heading' || isQuestion) &&
+      <TextWithFormulas block={block} question={isQuestion} label={block.kind === 'heading' ? 'Текст заголовка' : undefined} onChange={set}/>}
     {block.kind === 'image' && <div className="image-settings">{block.imageDataUrl ? <img src={block.imageDataUrl} alt="Предпросмотр изображения для рабочего листа"/> : <span>Изображение хранится в облаке вместе с листом.</span>}<button className="secondary-button" onClick={onChooseImage}>Выбрать файл</button></div>}
     {(block.kind === 'single-choice' || block.kind === 'multiple-choice') && <ChoiceSettings block={block} onChange={set}/>}
     {(block.kind === 'fill-blanks' || block.kind === 'short-answer') && <label className="field-label">{block.kind === 'fill-blanks' ? 'Ответы по порядку' : 'Ожидаемые ответы'}<textarea rows={3} value={(block.expectedAnswers ?? []).join('\n')} onChange={(event) => set({ expectedAnswers: event.target.value.split('\n') })}/><small>Каждый ответ укажите с новой строки.</small></label>}
@@ -586,7 +599,7 @@ function CanvasBlock({ block, index, selected, preview, stickers, onSelect }: { 
       onSelect()
     })}>
     {block.kind === 'grid-field' || block.kind === 'lined-field' ? <WritingField block={block}/> : block.kind === 'formula' ? <div className="canvas-formula">{block.content ? <FormulaView latex={block.content}/> : !preview && labelForBlock('formula')}</div> : block.kind === 'divider' ? <hr/> : block.kind === 'image' ? block.imageDataUrl ? <img className="canvas-image" src={block.imageDataUrl} alt={block.title || 'Иллюстрация'}/> : <div className="canvas-image-placeholder"><Icon name="grid"/><span>{block.title}</span><small>Изображение ещё не добавлено</small></div> : <>
-      <div className="canvas-block-title">{block.kind === 'heading' ? <h2>{block.content || 'Заголовок раздела'}</h2> : block.kind === 'decoration' ? block.stickerId ? sticker ? <span className="canvas-sticker-art"><img src={sticker.url} alt={sticker.title_ru}/></span> : <span className="canvas-sticker-missing">{block.title}</span> : block.decorationId ? <span className="canvas-decoration-art" style={{ color: block.decorationColor ?? 'var(--ws-decoration)' }}><DecorationArt id={block.decorationId} size={block.decorationSize ?? 56}/></span> : <span className="canvas-decoration">{block.content}</span> : null}</div>
+      <div className="canvas-block-title">{block.kind === 'heading' ? <h2>{block.content ? <FormulaText block={block}/> : 'Заголовок раздела'}</h2> : block.kind === 'decoration' ? block.stickerId ? sticker ? <span className="canvas-sticker-art"><img src={sticker.url} alt={sticker.title_ru}/></span> : <span className="canvas-sticker-missing">{block.title}</span> : block.decorationId ? <span className="canvas-decoration-art" style={{ color: block.decorationColor ?? 'var(--ws-decoration)' }}><DecorationArt id={block.decorationId} size={block.decorationSize ?? 56}/></span> : <span className="canvas-decoration">{block.content}</span> : null}</div>
       {block.kind !== 'heading' && block.kind !== 'decoration' && block.kind !== 'text' && block.kind !== 'matching' && <p className="canvas-question"><FormulaText block={block}/></p>}
       {block.kind === 'text' && <p className="canvas-text"><FormulaText block={block}/></p>}
       {(block.kind === 'single-choice' || block.kind === 'multiple-choice') && <div className="canvas-options">{(block.options ?? []).map((option) => <span key={option.id}><i/>{option.text}</span>)}</div>}

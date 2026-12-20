@@ -36,25 +36,26 @@ export function Paper({ material, style, children, decorations, pageNumber, onCl
     const frame = paper.querySelector<HTMLElement>('.paper-frame')!
     const vertical = CSS.supports('column-wrap: wrap')
     const stage = editorZoom === undefined ? null : host.parentElement
+    const stageStyle = stage && getComputedStyle(stage)
+    let stageWidth = stage && stageStyle
+      ? stage.clientWidth - parseFloat(stageStyle.paddingLeft) - parseFloat(stageStyle.paddingRight) - 0.5
+      : 0
     function layout() {
       const size = getComputedStyle(frame)
       const width = parseFloat(size.width)
       const height = parseFloat(size.height)
-      const stageStyle = stage && getComputedStyle(stage)
-      const availableWidth = stage && stageStyle
-        ? stage.clientWidth - parseFloat(stageStyle.paddingLeft) - parseFloat(stageStyle.paddingRight)
-        : host.clientWidth
-      const fitScale = Math.max(1, availableWidth) / width
-      const scale = typeof editorZoom === 'number' ? editorZoom / 100 : stage ? fitScale : Math.min(1, fitScale)
       const gap = parseFloat(getComputedStyle(body).rowGap)
       const gutter = parseFloat(getComputedStyle(paper).getPropertyValue('--gap'))
       const pages = vertical ? Math.round((body.offsetHeight + gap) / (height + gutter))
         : Math.round((body.scrollWidth + gap) / (width + gutter))
       const pageCount = Math.max(1, pages)
+      const paperWidth = vertical ? width : pageCount * (width + gutter) - gutter
+      const fitScale = stage ? Math.max(0, stageWidth) / paperWidth : Math.min(1, host.clientWidth / width)
+      const scale = typeof editorZoom === 'number' ? editorZoom / 100 : fitScale
       setCount(pageCount)
       paper.style.transform = `scale(${scale})`
       if (stage) {
-        host.style.width = Math.ceil((vertical ? width : pageCount * (width + gutter) - gutter) * scale) + 'px'
+        host.style.width = (editorZoom === 'fit' ? Math.floor(stageWidth) : Math.ceil(paperWidth * scale)) + 'px'
         if (editorZoom === 'fit') onScale?.(Math.round(scale * 100))
       }
       host.style.height = Math.ceil((vertical ? pageCount * (height + gutter) - gutter : height) * scale) + 'px'
@@ -66,7 +67,10 @@ export function Paper({ material, style, children, decorations, pageNumber, onCl
     fitMath()
     // layout writes the observed viewport height. Defer that write until the next frame.
     let pendingFrame = 0
-    const observer = new ResizeObserver(() => {
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.target === stage) stageWidth = Math.floor(entry.contentRect.width)
+      }
       cancelAnimationFrame(pendingFrame)
       pendingFrame = requestAnimationFrame(layout)
     })

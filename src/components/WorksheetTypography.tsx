@@ -1,5 +1,6 @@
 import { getWorksheetFont, worksheetFonts } from '../materials/typography'
 import type { WorksheetFont, WorksheetTypography } from '../materials/types'
+import { Icon } from './Icon'
 
 export function TypographySettings({ value, onChange }: { value?: WorksheetTypography; onChange: (value?: WorksheetTypography) => void }) {
   return <section className="worksheet-typography" aria-labelledby="worksheet-fonts-title">
@@ -21,6 +22,8 @@ export function TypographySettings({ value, onChange }: { value?: WorksheetTypog
         <span className="worksheet-font-sample" style={{ fontFamily: current?.family, fontWeight: role === 'heading' ? 800 : 400 }}>Рабочий лист · Aa Бб 123</span>
       </div>
     })}
-    <button className="secondary-button" type="button" disabled={!value || !Object.keys(value).length} onClick={() => onChange()}>Сбросить шрифты</button>
+    <button className="worksheet-font-reset" type="button" disabled={!value || !Object.keys(value).length} onClick={() => onChange()}>
+      <Icon name="arrow"/>Сбросить шрифты
+    </button>
   </section>
 }

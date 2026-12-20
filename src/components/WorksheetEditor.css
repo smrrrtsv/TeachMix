@@ -28,12 +28,12 @@
 }
 .editor-document-title .editor-wordmark {
   color: var(--navy);
-  font: 800 14px/1.1 var(--font-editorial);
+  font: 800 18px/1 var(--font-editorial);
   letter-spacing: 0;
 }
 .editor-wordmark span { color: var(--pink-hover); }
 .editor-shell .editor-document-title input,
-.editor-title-measure { font: var(--type-card); }
+.editor-title-measure { font: 650 14px/1.35 var(--font-ui); }
 .editor-shell .editor-document-title input {
   width: 100%;
   min-width: 0;
@@ -211,8 +211,24 @@
 .worksheet-typography h3 { margin: 0; font: var(--type-card); }
 .worksheet-font-field { display: grid; gap: 4px; }
 .worksheet-font-sample { padding: 4px 7px; border-radius: var(--radius-sm); background: var(--sky-wash); color: var(--navy); font-size: 14px; }
-.worksheet-typography > button { justify-self: start; }
-.worksheet-typography > button:disabled { opacity: .55; cursor: default; }
+.worksheet-font-reset {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 28px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--navy);
+  font: var(--type-label);
+  cursor: pointer;
+}
+.worksheet-font-reset svg { width: 14px; height: 14px; transform: rotate(180deg); }
+.worksheet-font-reset:enabled:hover { background: var(--sky-wash); }
+.worksheet-font-reset:focus-visible { outline: 2px solid var(--focus); }
+.worksheet-font-reset:disabled { opacity: .55; cursor: default; }
 .editor-shell > .preview-screen {
   flex: 1 1 0;
   min-height: 0;
