@@ -8,6 +8,7 @@ import { Icon, type IconName } from './Icon'
 import type { CSSProperties } from 'react'
 import { createBlock, createId, labelForBlock, questionKinds, shuffleMatchingRightColumn, type BlockKind, type MaterialBlock, type MatchPair, type WorksheetMaterial } from '../materials/types'
 import { loadStickerCatalog, type StickerAsset, type StickerCatalog } from '../materials/stickers'
+import { readBlockImage } from '../materials/blockImage'
 import { resolveWorksheetTheme, worksheetThemeCssVariables } from '../materials/themes'
 import { DecorationArt, DecorationLibrary } from './DecorationLibrary'
 import { decorationColors } from './DecorationCatalog'
@@ -376,10 +377,10 @@ export function EditorScreen({ initialMaterial, onPersist, onExit }: { initialMa
             <input ref={fileInput} hidden type="file" accept="image/*" aria-label="Выбрать изображение с устройства" onChange={(event) => {
               const file = event.target.files?.[0]
               if (!file || !selectedBlock) return
-              const reader = new FileReader()
-              reader.onload = () => updateBlock(selectedBlock.id, (current) => ({ ...current, imageDataUrl: String(reader.result ?? '') }))
-              reader.onerror = () => setSaveMessage('Не удалось прочитать изображение. Попробуйте выбрать другой файл.')
-              reader.readAsDataURL(file); event.currentTarget.value = ''
+              event.currentTarget.value = ''
+              void readBlockImage(file).then(imageDataUrl => {
+                updateBlock(selectedBlock.id, current => ({ ...current, imageDataUrl }))
+              }).catch((error: Error) => setSaveMessage(error.message))
             }}/>
           </aside>
         </div>

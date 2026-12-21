@@ -209,7 +209,7 @@ function Workspace({ user }: { user: User }) {
 
   if (mode === 'editor' && currentMaterial) {
     if (currentMaterial.type === 'cards') return <CardSetEditor key={currentMaterial.id}
-      initial={currentMaterial} onPersist={persistMaterial} onExit={exitEditor} onLibrary={() => exitEditor('library')}/>
+      initial={currentMaterial} owner={owner} onPersist={persistMaterial} onExit={exitEditor} onLibrary={() => exitEditor('library')}/>
     if (currentMaterial.type === 'worksheet') return <EditorScreen key={currentMaterial.id}
       initialMaterial={currentMaterial} onPersist={persistMaterial} onExit={exitEditor}/>
     return <ActivityEditor initial={currentMaterial} onPersist={persistMaterial} onExit={exitEditor}/>

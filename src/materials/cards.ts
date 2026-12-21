@@ -3,7 +3,7 @@ import { createId, labelForBlock, type MaterialBlock, type MaterialMeta } from '
 
 export const cardBlockKinds = ['heading', 'text', 'formula', 'image', 'decoration', 'divider'] as const
 export type CardBlockKind = typeof cardBlockKinds[number]
-export type CardBlock = MaterialBlock & { kind: CardBlockKind }
+export type CardBlock = MaterialBlock & { kind: CardBlockKind; richHtml?: string }
 export type SideName = 'front' | 'back'
 export type CardAppearance = { background?: string; textColor?: string; accentColor?: string }
 export type CardSide = { id: string; blocks: CardBlock[]; appearance: CardAppearance }
@@ -75,9 +75,13 @@ export function duplicateCard(source: Flashcard): Flashcard {
   for (const name of sideNames) {
     const side = copy[name]
     side.id = createId()
-    for (const block of side.blocks) block.id = createId()
+    side.blocks = side.blocks.map(duplicateCardBlock)
   }
   return copy
+}
+
+export function duplicateCardBlock(source: CardBlock): CardBlock {
+  return { ...structuredClone(source), id: createId() }
 }
 
 function studentSide(side: CardSide): Rich | string {
@@ -97,9 +101,7 @@ function studentSide(side: CardSide): Rich | string {
       paragraphs.push(addFormula(block.content))
       continue
     }
-    if (block.kind !== 'text' && block.kind !== 'heading') {
-      return `Элемент «${labelForBlock(block.kind)}» недоступен по ученической ссылке.`
-    }
+    if (block.kind !== 'text' && block.kind !== 'heading') continue
 
     const blockFormulas = block.formulas ?? {}
     for (const [marker] of block.content.matchAll(/⟦ƒ\d+⟧/g)) {

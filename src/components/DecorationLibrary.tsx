@@ -39,7 +39,7 @@ export function DecorationArt({ id, size = 48 }: { id: DecorationId; size?: numb
   return <svg {...shared}>{drawing[id]}</svg>
 }
 
-export function DecorationLibrary({ onClose, onAdd, categories, stickers, loading, error, onRetry }: { onClose: () => void; onAdd: (asset: StickerAsset) => void; categories: StickerCategory[]; stickers: StickerAsset[]; loading: boolean; error: string; onRetry: () => void }) {
+export function DecorationLibrary({ onClose, onAdd, categories, stickers, loading, error, onRetry, addLabel }: { onClose: () => void; onAdd: (asset: StickerAsset) => void; categories: StickerCategory[]; stickers: StickerAsset[]; loading: boolean; error: string; onRetry: () => void; addLabel?: string }) {
   const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const addStarted = useRef(false)
@@ -54,9 +54,9 @@ export function DecorationLibrary({ onClose, onAdd, categories, stickers, loadin
 
 
   return <Modal className="decoration-dialog" titleId="decoration-dialog-title" onClose={onClose} closeLabel="Закрыть библиотеку украшений">
-      <header className="decoration-dialog-header"><span className="section-kicker">БИБЛИОТЕКА ЭЛЕМЕНТОВ</span><h2 id="decoration-dialog-title">Выберите украшение</h2><p>Подберите деталь, которая добавит странице индивидуальности.</p></header>
+      <header className="decoration-dialog-header"><span className="section-kicker">БИБЛИОТЕКА ЭЛЕМЕНТОВ</span><h2 id="decoration-dialog-title">Выберите украшение</h2>{!addLabel && <p>Подберите деталь, которая добавит странице индивидуальности.</p>}</header>
       <div className="decoration-categories" role="tablist" onKeyDown={navigateTabs} aria-label="Категории украшений">{categories.map((category) => <button key={category.id} type="button" role="tab" aria-controls="decoration-items" tabIndex={activeCategory?.id === category.id ? 0 : -1} aria-selected={activeCategory?.id === category.id} className={activeCategory?.id === category.id ? 'active' : ''} onClick={() => { setActiveCategoryId(category.id); setSelectedId(null) }}>{category.title_ru}</button>)}</div>
       <div className="decoration-library-scroll" id="decoration-items" role="tabpanel" aria-label={activeCategory?.title_ru} aria-live="polite">{loading ? <p className="decoration-library-message loading-state">Загружаем украшения…</p> : error ? <div className="decoration-library-message decoration-library-error" role="alert"><p>{error}</p><button type="button" className="secondary-button" onClick={onRetry}>Повторить загрузку</button></div> : <div className="decoration-grid">{stickers.filter((asset) => asset.category === activeCategory?.id).map((asset, index) => <button key={asset.id} type="button" className={`decoration-choice decoration-choice-tone-${index % 5}${selectedId === asset.id ? ' selected' : ''}`} onClick={() => setSelectedId(asset.id)} aria-label={`Выбрать: ${asset.title_ru}`} aria-pressed={selectedId === asset.id}><span className="decoration-art-preview"><img src={asset.url} alt={asset.title_ru} loading="lazy"/></span><span className="decoration-choice-label">{asset.title_ru}</span><span className="decoration-choice-check" aria-hidden="true">✓</span></button>)}</div>}</div>
-      <footer className="decoration-dialog-footer"><div className="decoration-library-feedback" role="status" aria-live="polite">{selectedAsset ? `Выбрано: ${selectedAsset.title_ru}` : 'Выберите украшение из коллекции'}</div><button type="button" className="decoration-add-button" disabled={!selectedAsset} onClick={addSelected}>Добавить на страницу<Icon name="plus"/></button></footer>
+      <footer className="decoration-dialog-footer"><div className="decoration-library-feedback" role="status" aria-live="polite">{selectedAsset ? `Выбрано: ${selectedAsset.title_ru}` : 'Выберите украшение из коллекции'}</div><button type="button" className="decoration-add-button" disabled={!selectedAsset} onClick={addSelected}>{addLabel ?? 'Добавить на страницу'}<Icon name="plus"/></button></footer>
     </Modal>
 }
