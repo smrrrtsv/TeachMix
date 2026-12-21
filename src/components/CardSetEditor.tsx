@@ -1,15 +1,20 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import {
   cardBlockKinds, createCard, duplicateCard, duplicateCardBlock, isCardSet, openCardSet, prepareCardPublication, sideLabels, sideNames,
-  type CardAppearance, type CardBlock, type CardBlockKind, type CardSet, type CardSide, type LegacyCardSet, type SideName,
+  type CardAppearance, type CardBlock, type CardBlockKind, type CardSet, type LegacyCardSet, type SideName,
 } from '../materials/cards'
 import { readBlockImage } from '../materials/blockImage'
 import { loadStickerCatalog, type StickerAsset, type StickerCatalog } from '../materials/stickers'
 import { createId, labelForBlock } from '../materials/types'
 import { client } from '../lib/supabase'
-import { CardRichText, CardRichTextEditor } from './CardRichText'
-import { DecorationArt, DecorationLibrary } from './DecorationLibrary'
-import { FormulaEditor, FormulaText, FormulaView, TextWithFormulas } from './Formula'
+import type { CardPrintOptions } from '../pdf/printCardSet'
+import { resolveCardAppearance } from '../materials/cardAppearance'
+import { CardAppearancePanel } from './CardAppearancePanel'
+import { CardExportDialog } from './CardExportDialog'
+import { BlockContent, CardFace } from './CardFace'
+import { CardRichTextEditor } from './CardRichText'
+import { DecorationLibrary } from './DecorationLibrary'
+import { FormulaEditor, TextWithFormulas } from './Formula'
 import { HistoryButton } from './HistoryButton'
 import { Icon } from './Icon'
 import { useHistory } from './useHistory'
@@ -65,36 +70,10 @@ function cardBlockLabel(kind: CardBlockKind) {
   return kind === 'text' ? 'Текст' : kind === 'decoration' ? 'Украшение' : labelForBlock(kind)
 }
 
-function BlockContent({ block, stickers }: { block: CardBlock; stickers: StickerAsset[] }) {
-  switch (block.kind) {
-    case 'heading': return <strong><FormulaText block={block}/></strong>
-    case 'text': return <div><CardRichText block={block}/></div>
-    case 'formula': return <p className="card-formula"><FormulaView latex={block.content}/></p>
-    case 'divider': return <hr style={{ borderColor: block.lineColor, borderTopWidth: block.lineWidthMm === undefined ? undefined : `${block.lineWidthMm}mm` }}/>
-    case 'image': return block.imageDataUrl ? <img src={block.imageDataUrl} alt={block.title}/> : <p>{block.title}</p>
-    case 'decoration': {
-      const sticker = stickers.find(asset => asset.id === block.stickerId)
-      const width = block.decorationSize ?? 56
-      if (sticker) return <img className="card-sticker" src={sticker.url} alt={sticker.title_ru} width={width}/>
-      if (block.decorationId) return <span style={{ color: block.decorationColor }}><DecorationArt id={block.decorationId} size={width}/></span>
-      return <span><Icon name="sparkle"/> {block.title}</span>
-    }
-  }
-}
-
-function SideContent({ side, appearance, stickers }: { side: CardSide; appearance: CardAppearance; stickers: StickerAsset[] }) {
-  const { background, textColor, accentColor } = { ...appearance, ...side.appearance }
-  const style = { backgroundColor: background, color: textColor, '--card-accent': accentColor } as CSSProperties
-  return <div className="card-side-content" style={style}>
-    {side.blocks.length === 0 && <span className="card-side-empty">Пустая сторона</span>}
-    {side.blocks.map(block => <BlockContent key={block.id} block={block} stickers={stickers}/>)}
-  </div>
-}
-
-export function CardSetGrid({ doc, selectedId, onSelect }: {
-  doc: CardSet; selectedId?: string; onSelect?: (id: string) => void
+export function CardSetGrid({ doc, selectedId, onSelect, side, stickers }: {
+  doc: CardSet; selectedId?: string; onSelect?: (id: string) => void; side?: SideName; stickers?: StickerAsset[]
 }) {
-  const { catalog } = useCardStickers(doc.items.some(item => sideNames.some(name => item[name].blocks.some(block => !!block.stickerId))))
+  const { catalog } = useCardStickers(!stickers && doc.items.some(item => sideNames.some(name => item[name].blocks.some(block => !!block.stickerId))))
   if (!doc.items.length) return <p className="card-set-empty">В наборе пока нет карточек.</p>
   return <ol className="card-set-grid" aria-label="Сетка карточек">
     {doc.items.map((item, index) => <li className="card-tile" key={item.id} data-selected={item.id === selectedId}>
@@ -103,10 +82,10 @@ export function CardSetGrid({ doc, selectedId, onSelect }: {
         {onSelect && <button className="card-tile-open" type="button" aria-label={`Открыть карточку ${index + 1}`}
           onClick={() => onSelect(item.id)}><Icon name="arrow"/></button>}
       </header>
-      <div className="card-tile-sides">
-        {sideNames.map(name => <div key={item[name].id}>
-          <span>{name === 'front' ? 'Лицевая' : 'Оборотная'}</span>
-          <SideContent side={item[name]} appearance={doc.appearance} stickers={catalog?.stickers ?? []}/>
+      <div className="card-tile-sides" data-single={!!side}>
+        {(side ? [side] : sideNames).map(name => <div key={item[name].id}>
+          {!side && <span>{name === 'front' ? 'Лицевая' : 'Оборотная'}</span>}
+          <CardFace side={item[name]} appearance={doc.appearance} stickers={stickers ?? catalog?.stickers ?? []}/>
         </div>)}
       </div>
     </li>)}
@@ -121,6 +100,8 @@ export function CardSetEditor({ initial, owner, onPersist, onLibrary, onExit }: 
   const [selectedId, setSelectedId] = useState<string>()
   const [view, setView] = useState<'grid' | 'card'>('grid')
   const [preview, setPreview] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
+  const [printOptions, setPrintOptions] = useState<CardPrintOptions>({ sides: 'both', flip: 'long', cutLines: false })
   const [side, setSide] = useState<SideName>('front')
   const [saveState, setSaveState] = useState<keyof typeof saveLabels>(recovered ? 'dirty' : 'saved')
   const [leaving, setLeaving] = useState(false)
@@ -138,10 +119,11 @@ export function CardSetEditor({ initial, owner, onPersist, onLibrary, onExit }: 
   const index = doc.items.findIndex(item => item.id === selectedId)
   const selected = doc.items[index]
   const currentSide = selected?.[side]
+  const opposite = side === 'front' ? 'back' : 'front'
   const blockIndex = currentSide?.blocks.findIndex(block => block.id === selectedBlockId) ?? -1
   const selectedBlock = currentSide?.blocks[blockIndex]
   const { catalog, error: stickerError, retry: retryStickers } = useCardStickers(
-    !!decorationPicker || (view === 'card' && !!currentSide?.blocks.some(block => block.stickerId)),
+    !!decorationPicker || doc.items.some(item => sideNames.some(name => item[name].blocks.some(block => !!block.stickerId))),
   )
   const stickers = catalog?.stickers ?? []
   const locked = leaving || publishing || !!readingImage
@@ -211,6 +193,20 @@ export function CardSetEditor({ initial, owner, onPersist, onLibrary, onExit }: 
     markChanged()
   }
 
+  function updateAppearance(target: SideName, updates: CardAppearance, grouped = false) {
+    if (!selected || locked || preview) return
+    const previous = selected[target].appearance
+    const resolved = resolveCardAppearance(doc.appearance, previous)
+    if (Object.entries(updates).every(([key, value]) => resolved[key as keyof CardAppearance] === value)) return
+    history.update(current => ({
+      ...current,
+      items: current.items.map(item => item.id === selected.id
+        ? { ...item, [target]: { ...item[target], appearance: { ...item[target].appearance, ...updates } } }
+        : item),
+    }), grouped ? typingGroup.current : null)
+    markChanged()
+  }
+
   function addBlock(kind: CardBlockKind, updates?: Partial<CardBlock>) {
     const block = { title: cardBlockLabel(kind), content: '', ...updates, kind, id: createId() }
     updateBlocks(blocks => [...blocks, block])
@@ -265,7 +261,7 @@ export function CardSetEditor({ initial, owner, onPersist, onLibrary, onExit }: 
 
   function choose(id: string) {
     if (id !== selectedId) {
-      setSide('front')
+      if (!preview) setSide('front')
       setSelectedBlockId(undefined)
     }
     setSelectedId(id)
@@ -303,7 +299,7 @@ export function CardSetEditor({ initial, owner, onPersist, onLibrary, onExit }: 
   }
 
   function navigateHistory(redo: boolean) {
-    if (locked || !(redo ? history.canRedo : history.canUndo)) return
+    if (locked || preview || exportOpen || !(redo ? history.canRedo : history.canUndo)) return
     if (redo) history.redo()
     else history.undo()
     markChanged()
@@ -350,7 +346,7 @@ export function CardSetEditor({ initial, owner, onPersist, onLibrary, onExit }: 
         disabled={exitingDisabled} onClick={() => void leave(onLibrary)}><Icon name="arrow"/></button>
       <div className="editor-document-title">
         <span className="editor-wordmark">Teach<span>Mix</span></span>
-        <input aria-label="Название набора" value={doc.title} disabled={locked} placeholder="Название набора"
+        <input aria-label="Название набора" value={doc.title} disabled={locked} readOnly={preview} placeholder="Название набора"
           onFocus={() => typingGroup.current++} onChange={event => {
             const title = event.target.value
             history.update(current => ({ ...current, title }), typingGroup.current)
@@ -360,13 +356,14 @@ export function CardSetEditor({ initial, owner, onPersist, onLibrary, onExit }: 
       <span className={`save-status ${saveState}`} role="status"><Icon name="cloud"/>{saveLabels[saveState]}</span>
       <div className="editor-toolbar-actions">
         <div className="editor-history" role="group" aria-label="История изменений">
-          <HistoryButton disabled={locked || !history.canUndo} onClick={() => navigateHistory(false)}/>
-          <HistoryButton redo disabled={locked || !history.canRedo} onClick={() => navigateHistory(true)}/>
+          <HistoryButton disabled={locked || preview || !history.canUndo} onClick={() => navigateHistory(false)}/>
+          <HistoryButton redo disabled={locked || preview || !history.canRedo} onClick={() => navigateHistory(true)}/>
         </div>
         <button type="button" className="editor-secondary" disabled={locked} onClick={() => setPreview(!preview)}>
           <Icon name="eye"/>{preview ? 'К редактору' : 'Предпросмотр'}
         </button>
-        <button type="button" className="editor-secondary" disabled title="Экспорт PDF пока недоступен"><Icon name="pdf"/>Экспорт PDF</button>
+        <button type="button" className="editor-secondary" disabled={locked || !doc.items.length}
+          onClick={() => setExportOpen(true)}><Icon name="pdf"/>Экспорт PDF</button>
         <button type="button" className="editor-save" disabled={exitingDisabled} onClick={() => void save(doc)}><Icon name="save"/>Сохранить</button>
         <button type="button" className="editor-exit" disabled={exitingDisabled} onClick={() => void leave(onExit)}>Выйти</button>
       </div>
@@ -414,21 +411,34 @@ export function CardSetEditor({ initial, owner, onPersist, onLibrary, onExit }: 
       <main className="card-set-workspace">
         <div className="card-workspace-bar">
           <h1>{view === 'card' && selected ? `Карточка ${index + 1}` : preview ? (doc.title || 'Предпросмотр набора') : 'Все карточки'}</h1>
-          {view === 'card' && selected && <button type="button" className="editor-secondary" onClick={() => setView('grid')}><Icon name="grid"/>Все карточки</button>}
+          {(preview || (view === 'card' && selected)) && <div className="card-side-switch" role="group" aria-label="Сторона карточки">
+            {sideNames.map(name => <button className="editor-secondary" type="button" key={name}
+              disabled={locked} aria-pressed={side === name} onClick={() => {
+                if (side === name) return
+                setSide(name)
+                setSelectedBlockId(undefined)
+              }}>{sideLabels[name]}</button>)}
+          </div>}
+          {view === 'card' && selected && <div className="card-preview-nav">
+            {preview && <>
+              <button type="button" className="editor-secondary" aria-label="Предыдущая карточка" disabled={index === 0}
+                onClick={() => choose(doc.items[index - 1].id)}><Icon name="chevron" className="card-nav-prev"/></button>
+              <span>{index + 1} / {doc.items.length}</span>
+              <button type="button" className="editor-secondary" aria-label="Следующая карточка" disabled={index === doc.items.length - 1}
+                onClick={() => choose(doc.items[index + 1].id)}><Icon name="chevron"/></button>
+            </>}
+            <button type="button" className="editor-secondary" onClick={() => setView('grid')}><Icon name="grid"/>Все карточки</button>
+          </div>}
         </div>
         <div className="card-workspace-scroll" ref={canvas}>
+          {stickerError && <p className="card-sticker-error" role="alert">{stickerError}{' '}
+            <button className="editor-secondary" type="button" onClick={retryStickers}>Повторить</button>
+          </p>}
           {view === 'card' && currentSide ? <div className="card-workbench">
-            <div className="card-side-switch" role="group" aria-label="Сторона карточки">
-              {sideNames.map(name => <button className="editor-secondary" type="button" key={name}
-                aria-pressed={side === name} onClick={() => {
-                  if (side === name) return
-                  setSide(name)
-                  setSelectedBlockId(undefined)
-                }}>{sideLabels[name]}</button>)}
-            </div>
-            {preview || !currentSide.blocks.length ? <section className="card-canvas" aria-label={sideLabels[side]}>
-              <SideContent side={currentSide} appearance={doc.appearance} stickers={stickers}/>
-            </section> : <ol className="card-block-list" aria-label={`Блоки · ${sideLabels[side]}`}>
+            <section className="card-canvas" aria-label={sideLabels[side]}>
+              <CardFace side={currentSide} appearance={doc.appearance} stickers={stickers}/>
+            </section>
+            {!preview && !!currentSide.blocks.length && <ol className="card-block-list" aria-label={`Блоки · ${sideLabels[side]}`}>
               {currentSide.blocks.map((block, position) => {
                 const active = position === blockIndex
                 return <li key={block.id} data-selected={active} ref={active ? selectedBlockRow : undefined}>
@@ -455,19 +465,29 @@ export function CardSetEditor({ initial, owner, onPersist, onLibrary, onExit }: 
                       loadImage={file => void loadImage(block, file)}/>
                     {readingImage === block.id && <p role="status">Загружаем изображение…</p>}
                     {imageError?.blockId === block.id && <p role="alert">{imageError.message}</p>}
-                    {block.stickerId && stickerError && <p role="alert">{stickerError}</p>}
                   </fieldset> : <div className="card-block-summary"><BlockContent block={block} stickers={stickers}/></div>}
                 </li>
               })}
             </ol>}
           </div> : <CardSetGrid doc={doc} selectedId={preview ? undefined : selectedId}
-            onSelect={choose}/>}
+            side={preview ? side : undefined} onSelect={choose} stickers={stickers}/>}
         </div>
       </main>
-      {!preview && <aside className="card-set-panel card-inspector" aria-label="Настройки карточек">
+      <aside className="card-set-panel card-inspector" aria-label="Настройки карточек" hidden={preview}>
+        {view === 'card' && currentSide && <CardAppearancePanel
+          appearance={resolveCardAppearance(doc.appearance, currentSide.appearance)}
+          disabled={locked} oppositeLabel={sideLabels[opposite]}
+          beginEdit={() => { typingGroup.current++ }}
+          update={(updates, grouped) => updateAppearance(side, updates, grouped)}
+          copy={() => {
+            const appearance = resolveCardAppearance(doc.appearance, currentSide.appearance)
+            updateAppearance(opposite, { ...appearance, theme: appearance.theme ?? 'custom' })
+          }}/>}
         <CardLink id={doc.id} publish={publish} disabled={exitingDisabled}/>
-      </aside>}
+      </aside>
     </div>
+    {exportOpen && <CardExportDialog doc={doc} stickers={catalog?.stickers} options={printOptions}
+      onChange={setPrintOptions} onClose={() => setExportOpen(false)}/>}
     {decorationPicker && <DecorationLibrary onClose={() => setDecorationPicker(undefined)} onAdd={chooseSticker}
       categories={catalog?.categories ?? []} stickers={stickers} loading={!catalog && !stickerError}
       error={stickerError} onRetry={retryStickers} addLabel={decorationPicker === 'replace' ? 'Заменить украшение' : 'Добавить на карточку'}/>}

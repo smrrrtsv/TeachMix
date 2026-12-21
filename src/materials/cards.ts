@@ -5,7 +5,26 @@ export const cardBlockKinds = ['heading', 'text', 'formula', 'image', 'decoratio
 export type CardBlockKind = typeof cardBlockKinds[number]
 export type CardBlock = MaterialBlock & { kind: CardBlockKind; richHtml?: string }
 export type SideName = 'front' | 'back'
-export type CardAppearance = { background?: string; textColor?: string; accentColor?: string }
+export type CardFont = 'Manrope' | 'Playfair Display' | 'Arial' | 'Georgia'
+export type CardWeight = 'normal' | 'bold' | 'italic' | 'bold-italic'
+export type CardAppearance = {
+  theme?: string
+  background?: string
+  textColor?: string
+  accentColor?: string
+  borderWidth?: number
+  radius?: number
+  padding?: number
+  verticalAlign?: 'start' | 'center' | 'end'
+  imageSize?: 'full' | 'compact'
+  headingFont?: CardFont
+  bodyFont?: CardFont
+  headingSize?: number
+  bodySize?: number
+  headingWeight?: CardWeight
+  bodyWeight?: CardWeight
+  textAlign?: 'left' | 'center' | 'right'
+}
 export type CardSide = { id: string; blocks: CardBlock[]; appearance: CardAppearance }
 export type Flashcard = { id: string } & Record<SideName, CardSide>
 export type CardSet = MaterialMeta & {

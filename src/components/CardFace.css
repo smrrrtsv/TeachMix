@@ -1,0 +1,52 @@
+.card-face-frame {
+  position: relative;
+  min-width: 0;
+  overflow: clip;
+}
+.card-face {
+  box-sizing: border-box;
+  line-height: 1.4;
+  font-synthesis: style weight;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.card-face-frame > .card-face {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: top left;
+}
+.card-face-area { position: relative; width: 100%; height: 100%; overflow: clip; }
+.card-face-flow {
+  position: absolute;
+  inset: 0 0 auto;
+  display: grid;
+  gap: 8px;
+}
+.card-face-flow > * { min-width: 0; }
+.card-face-flow > p { margin: 0; }
+.card-face-flow > img, .card-face-flow > span > svg { max-width: 100%; height: auto; }
+.card-face-flow > img {
+  display: block;
+  max-height: 180px;
+  object-fit: contain;
+  justify-self: start;
+}
+[data-align='center'] > .card-face-flow > img { justify-self: center; }
+[data-align='right'] > .card-face-flow > img { justify-self: end; }
+[data-image-size='compact'] .card-face-flow > img:not(.card-sticker) { max-width: 72%; max-height: 104px; }
+.card-face-flow > hr {
+  width: 100%;
+  margin: 2px 0;
+  border: 0;
+  border-top: 1px solid var(--card-accent);
+}
+.card-face-heading {
+  font-family: var(--card-heading-family, inherit);
+  font-size: var(--card-heading-size, inherit);
+  font-weight: var(--card-heading-weight, 700);
+  font-style: var(--card-heading-style, inherit);
+}
+.card-face .formula-view { font-synthesis: none; }
+.card-face-empty { color: var(--muted); }
+.card-face .card-formula { overflow: visible; }

@@ -21,6 +21,18 @@ function pdfTitle(title: string, fallback: string) {
 }
 
 export async function printWorksheet(page: WorksheetMaterial['page'], title: string, preview: ReactNode, fallbackTitle: string, marginMm = 12) {
+  const landscape = page.orientation === 'landscape'
+  return printSnapshot(page, title, preview, fallbackTitle, marginMm, host => {
+    const paper = host.querySelector<HTMLElement>('.worksheet-paper')!
+    host.style.setProperty('--ws-page-bg', getComputedStyle(paper).backgroundColor)
+    fitFormulas(host, ((landscape ? 210 : 297) - 2 * marginMm) * 96 / 25.4)
+  })
+}
+
+export async function printSnapshot(
+  page: WorksheetMaterial['page'], title: string, preview: ReactNode, fallbackTitle: string, marginMm: number,
+  prepare: (host: HTMLElement) => void,
+) {
   const host = document.createElement('div')
   host.className = 'worksheet-print'
   const landscape = page.orientation === 'landscape'
@@ -43,15 +55,13 @@ export async function printWorksheet(page: WorksheetMaterial['page'], title: str
     </>))
 
     // MathLive markup is synchronous. Layout triggers loading of its local fonts.
-    const paper = host.querySelector<HTMLElement>('.worksheet-paper')!
-    paper.getBoundingClientRect()
-    host.style.setProperty('--ws-page-bg', getComputedStyle(paper).backgroundColor)
+    host.getBoundingClientRect()
     await Promise.all([
       document.fonts.ready,
       ...Array.from(host.querySelectorAll('img'), image => image.decode()),
     ])
 
-    fitFormulas(host, ((landscape ? 210 : 297) - 2 * marginMm) * 96 / 25.4)
+    prepare(host)
     // Keep the title and snapshot alive until the dialog is closed, including cancel.
     const originalTitle = document.title
     const printEvents = new AbortController()

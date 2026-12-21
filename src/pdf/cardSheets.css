@@ -1,0 +1,17 @@
+.card-print-sheet {
+  position: relative;
+  display: grid;
+}
+.card-trim-marks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  stroke: #8c909b;
+  stroke-width: .16;
+}
+@media print {
+  .card-print-sheet { break-inside: avoid; }
+  .card-print-sheet + .card-print-sheet { break-before: page; }
+  .worksheet-print:has(.card-print-pages)::before { display: none; }
+}
