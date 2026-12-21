@@ -22,6 +22,9 @@ import { printWorksheet } from '../pdf/printWorksheet'
 import { TextWithFormulas } from './Formula'
 import { ActivityPaper, Player } from './Player'
 import { useHistory } from './useHistory'
+import { Icon } from './Icon'
+import { Modal } from './Modal'
+import './ActivityEditor.css'
 
 function Field({ value, label, change }: { value: Rich; label: string; change: (r: Rich) => void }) {
   return (
@@ -64,21 +67,15 @@ function TrainerFields({ q, patch }: { q: Task; patch: (values: Partial<Task>) =
       </div>)}
       <button onClick={() => patch({ targets: [...targets, entry()] })}>+ Категория</button>
     </>}
-    {gaps && <small>В тексте выше обозначьте каждый пропуск меткой []. Введите допустимые ответы по одному на строку в порядке пропусков. Регистр и лишние пробелы не учитываются.</small>}
+    {gaps && <small>В формулировке обозначьте каждый пропуск меткой []. Введите допустимые ответы по одному на строку в порядке пропусков. Регистр и лишние пробелы не учитываются.</small>}
     {kind === 'sequence' && <small>Задайте правильный порядок. Ученик увидит перемешанные элементы.</small>}
     {rows.map((r, i) => <div className="option-edit" key={r.id}>
-      <div className={matching ? 'sides' : undefined}>
-        {!gaps && <Field label={(matching ? 'Слева ' : 'Элемент ') + (i + 1)} value={r}
-          change={v => patch({ rows: edit(rows, i, v) })} />}
+      {!gaps && <div className={matching ? 'sides' : undefined}>
+        <Field label={(matching ? 'Слева ' : 'Элемент ') + (i + 1)} value={r}
+          change={v => patch({ rows: edit(rows, i, v) })} />
         {matching && <Field label={'Справа ' + (i + 1)} value={targets[i]}
           change={v => patch({ targets: edit(targets, i, v) })} />}
-      </div>
-      {classification && <label>Правильная категория
-        <select value={solutions[r.id] ?? ''} onChange={e => patch({ solutions: { ...solutions, [r.id]: e.target.value } })}>
-          <option value="">Выберите категорию</option>
-          {targets.map((t, n) => <option key={t.id} value={t.id}>{n + 1}. {t.content.replace(/⟦ƒ\d+⟧/g, k => t.formulas?.[k] ?? '')}</option>)}
-        </select>
-      </label>}
+      </div>}
       {gaps && <label>Пропуск {i + 1} · Допустимые ответы
         <textarea value={solutions[r.id] ?? ''} onChange={e => patch({ solutions: { ...solutions, [r.id]: e.target.value } })} />
       </label>}
@@ -100,97 +97,104 @@ function TrainerFields({ q, patch }: { q: Task; patch: (values: Partial<Task>) =
   </>
 }
 
-function QuestionFields({ q, change, trainer }: { q: Task; change: (q: Task) => void; trainer: boolean }) {
+type TaskFields = { q: Task; patch: (values: Partial<Task>) => void }
+
+function TaskContent({ q, patch }: TaskFields) {
   const correct = typeof q.correct === 'string' ? [] : q.correct
-  function patch(values: Partial<Task>) {
-    change({ ...q, ...values })
-  }
-  return (
-    <>
-      <div className="act-row">
-        <label>
-          Тип задания
-          <select
-            value={q.kind}
-            onChange={(e) => {
-              const kind = e.target.value as Task['kind']
-              patch(trainer ? newFields(kind) : { kind, correct: kind === 'short' ? '' : [] })
-            }}
-          >
-            {Object.entries(trainer ? allKinds : kinds).map(([v, name]) => (
-              <option key={v} value={v}>
-                {name}
-              </option>
-            ))}
+  return <>
+    <Field label={q.kind === 'gaps' ? 'Текст с пропусками []' : 'Формулировка'} value={q.front}
+      change={front => patch({ front })} />
+    {q.kind in trainerKinds && q.kind !== 'gaps' && <TrainerFields q={q} patch={patch} />}
+    {(q.kind === 'single' || q.kind === 'multiple') && <section className="activity-options">
+      <h3>Варианты ответа</h3>
+      {q.options.map((option, i) => <div className="option-edit activity-option" key={i}>
+        <Field label={'Вариант ' + (i + 1)} value={option}
+          change={value => patch({ options: q.options.map((old, n) => n === i ? value : old) })} />
+        <button type="button" className="activity-icon" aria-label={'Убрать вариант ' + (i + 1)}
+          title="Убрать вариант" disabled={q.options.length <= 2}
+          onClick={() => patch({
+            options: q.options.filter((_, n) => n !== i),
+            correct: correct.filter(n => n !== i).map(n => n > i ? n - 1 : n),
+          })}><Icon name="trash" /></button>
+      </div>)}
+      <button type="button" onClick={() => patch({ options: [...q.options, blank()] })}>
+        <Icon name="plus" /> Вариант
+      </button>
+    </section>}
+  </>
+}
+
+function TaskSettings({ q, patch, trainer }: TaskFields & { trainer: boolean }) {
+  const correct = typeof q.correct === 'string' ? [] : q.correct
+  return <>
+    <label>
+      {trainer ? 'Тип задания' : 'Тип вопроса'}
+      <select value={q.kind} onChange={event => {
+        const kind = event.target.value as Task['kind']
+        patch(trainer ? newFields(kind) : { kind, correct: kind === 'short' ? '' : [] })
+      }}>
+        {Object.entries(trainer ? allKinds : kinds).map(([value, name]) =>
+          <option key={value} value={value}>{name}</option>)}
+      </select>
+    </label>
+    {(!trainer || !Number.isInteger(q.points) || q.points < 1 || q.points > 1000) && <label>
+      Баллы
+      <input type="number" min={1} max={1000} value={q.points || ''}
+        onChange={event => patch({ points: Number(event.target.value) })} />
+    </label>}
+    <section className="activity-settings-section">
+        <h3>{trainer ? 'Проверка ответа' : 'Правильные ответы'}</h3>
+      {q.kind === 'short' && <label>
+        Правильный ответ
+        <input value={String(q.correct)} onChange={event => patch({ correct: event.target.value })} />
+        <small>Регистр и лишние пробелы не учитываются. Выражения сравниваются как текст.</small>
+      </label>}
+      {(q.kind === 'single' || q.kind === 'multiple') && <div className="activity-answer-key">
+        {q.options.map((option, i) => <label key={i}>
+          <input type={q.kind === 'single' ? 'radio' : 'checkbox'} name={q.id}
+            checked={correct.includes(i)} onChange={() => patch({ correct: select(q.kind, correct, i) })} />
+          <span><strong>Вариант {i + 1}</strong>{option.content.trim() &&
+            <span className="activity-answer-text">{activityText(option)}</span>}</span>
+        </label>)}
+      </div>}
+      {q.kind === 'gaps' && <TrainerFields q={q} patch={patch} />}
+        {q.kind === 'classification' && q.rows?.map((row, i) => <label key={row.id}>
+          Элемент {i + 1}
+          <span className="activity-answer-text" title={activityText(row)}>{activityText(row)}</span>
+          <select value={q.solutions?.[row.id] ?? ''}
+            onChange={event => patch({ solutions: { ...q.solutions, [row.id]: event.target.value } })}>
+            <option value="">Выберите категорию</option>
+            {q.targets?.map((target, n) => <option key={target.id} value={target.id}>
+              {n + 1}. {activityText(target)}
+            </option>)}
           </select>
-        </label>
-        {(!trainer || !Number.isInteger(q.points) || q.points < 1 || q.points > 1000) && <label>
-          Баллы
-          <input
-            type="number"
-            min={1}
-            max={1000}
-            value={q.points || ''}
-            onChange={(e) => patch({ points: Number(e.target.value) })}
-          />
-        </label>}
-      </div>
-      <Field label={q.kind === 'gaps' ? 'Текст с пропусками []' : 'Формулировка'} value={q.front} change={(front) => patch({ front })} />
-      {trainer && q.kind in trainerKinds ? <TrainerFields q={q} patch={patch} /> : q.kind === 'short' ? (
-        <label>
-          Правильный ответ
-          <input value={String(q.correct)} onChange={(e) => patch({ correct: e.target.value })} />
-          <small>Регистр и лишние пробелы не учитываются. Выражения сравниваются как текст.</small>
-        </label>
-      ) : (
-        <>
-          {q.options.map((o, i) => (
-            <div className="option-edit" key={i}>
-              <div className="act-row">
-                <label>
-                  <input
-                    type={q.kind === 'single' ? 'radio' : 'checkbox'}
-                    name={q.id}
-                    checked={correct.includes(i)}
-                    onChange={() => patch({ correct: select(q.kind, correct, i) })}
-                  />{' '}
-                  Верный вариант
-                </label>
-                <button
-                  disabled={q.options.length <= 2}
-                  onClick={() =>
-                    patch({
-                      options: q.options.filter((_, n) => n !== i),
-                      correct: correct.filter((n) => n !== i).map((n) => (n > i ? n - 1 : n)),
-                    })
-                  }
-                >
-                  Убрать вариант
-                </button>
-              </div>
-              <Field
-                label={'Вариант ' + (i + 1)}
-                value={o}
-                change={(v) => patch({ options: q.options.map((old, n) => (n === i ? v : old)) })}
-              />
-            </div>
-          ))}
-          <button onClick={() => patch({ options: [...q.options, blank()] })}>+ Вариант</button>
-        </>
-      )}
-      {trainer && <Field label="Подсказка для обучения (необязательно)" value={q.hint ?? blank()} change={hint => patch({ hint })} />}
+        </label>)}
+      {q.kind === 'matching' && <small>Одна строка в рабочей области задаёт одну правильную пару.</small>}
+      {q.kind === 'sequence' && <small>Порядок элементов в рабочей области используется при проверке.</small>}
+    </section>
+    <section className="activity-settings-section">
+      <h3>{trainer ? 'Обратная связь' : 'Разбор ответа'}</h3>
+      {trainer && <Field label="Подсказка (необязательно)" value={q.hint ?? blank()} change={hint => patch({ hint })} />}
       <label>
         Пояснение (необязательно)
-        <textarea value={q.explanation} onChange={(e) => patch({ explanation: e.target.value })} />
+        <textarea value={q.explanation} onChange={event => patch({ explanation: event.target.value })} />
       </label>
-    </>
-  )
+    </section>
+  </>
+}
+
+function activityText(value: Rich) {
+  return value.content.replace(/⟦ƒ\d+⟧/g, key => value.formulas?.[key] ?? '').trim()
 }
 
 type Props = { initial: Activity; onPersist: (doc: Activity) => Promise<void>; onExit: () => void }
 export function ActivityEditor({ initial, onPersist, onExit }: Props) {
   const history = useHistory(initial)
   const doc = history.value
+  const [selectedId, setSelectedId] = useState(initial.items[0]?.id)
+  const [publicationOpen, setPublicationOpen] = useState(false)
+  const workspace = useRef<HTMLElement>(null)
+  const inspector = useRef<HTMLElement>(null)
   const [includeKey, setIncludeKey] = useState(false)
   const [preview, setPreview] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -287,199 +291,210 @@ export function ActivityEditor({ initial, onPersist, onExit }: Props) {
     setLink(data || '')
     setMessage(data ? 'Опубликована текущая версия.' : 'Доступ отозван.')
   }
+  const trainer = doc.type === 'interactive'
+  const itemName = doc.type === 'cards' ? 'Карточка' : trainer ? 'Задание' : 'Вопрос'
+  const addLabel = doc.type === 'cards' ? 'Добавить карточку' : trainer ? 'Добавить задание' : 'Добавить вопрос'
+  const selectedIndex = Math.max(0, doc.items.findIndex(item => item.id === selectedId))
+  const selected = doc.items[selectedIndex]
+  const selectedTask = selected && 'kind' in selected ? selected : undefined
+
+  useEffect(() => {
+    workspace.current?.scrollTo(0, 0)
+    inspector.current?.scrollTo(0, 0)
+  }, [selected?.id])
+
+  function add() {
+    const item = doc.type === 'cards' ? card() : task()
+    list([...doc.items, item])
+    setSelectedId(item.id)
+  }
+  function duplicate(item: LegacyCard | Task, index: number) {
+    const copy = { ...item, id: crypto.randomUUID() }
+    list([...doc.items.slice(0, index + 1), copy, ...doc.items.slice(index + 1)])
+    setSelectedId(copy.id)
+  }
+  function remove(item: LegacyCard | Task, index: number) {
+    setSelectedId((doc.items[index + 1] ?? doc.items[index - 1])?.id)
+    list(doc.items.filter(x => x !== item))
+  }
+  function patchTask(values: Partial<Task>) {
+    if (!selectedTask) return
+    list(doc.items.map(item => item === selectedTask ? { ...selectedTask, ...values } : item))
+  }
+
   return (
-    <main className="activity" onFocusCapture={() => group.current++}>
-      <div className="act-bar">
-        <div className="act-row">
-          <strong>{names[doc.type]}</strong>
-          <span role="status">
-            {
-              {
-                saved: 'Сохранено',
-                saving: 'Сохраняем…',
-                dirty: 'Есть изменения',
-                error: 'Ошибка сохранения. Повторите попытку.',
-              }[state]
-            }
-          </span>
-          {!preview && (
-            <>
-              <button
-                disabled={busy || !history.canUndo}
-                onClick={() => {
-                  dirty()
-                  history.undo()
-                }}
-              >
-                Отменить
-              </button>
-              <button
-                disabled={busy || !history.canRedo}
-                onClick={() => {
-                  dirty()
-                  history.redo()
-                }}
-              >
-                Вернуть
-              </button>
-              <button disabled={busy || state === 'saving'} onClick={() => void save()}>
-                Сохранить
-              </button>
-            </>
-          )}
-          <button disabled={busy || !!issue} onClick={() => setPreview(!preview)}>
-            {preview ? 'К редактору' : 'Просмотр'}
-          </button>
-          {doc.type === 'quiz' && (
-            <label style={{ flex: '0 1 235px', margin: 0 }}>
-              <input type="checkbox" checked={includeKey} disabled={busy}
-                onChange={e => setIncludeKey(e.target.checked)} /> Добавить лист с правильными ответами
-            </label>
-          )}
-          <button
-            disabled={busy || !doc.items.length || (includeKey && !!issue)}
-            onClick={() =>
-              run(() =>
-                printWorksheet({ format: 'A4', orientation: 'portrait' }, doc.title, <ActivityPaper doc={doc} includeKey={includeKey} />, names[doc.type]),
-              )
-            }
-          >
-            Печать / PDF
-          </button>
-          <button
-            disabled={busy}
-            onClick={() =>
-              run(async () => {
-                if (state === 'saved' || (await save())) onExit()
-              })
-            }
-          >
-            Выйти
-          </button>
+    <main className="activity activity-editor" data-format={doc.type} onFocusCapture={() => group.current++}>
+      <header className="activity-toolbar">
+        <div className="activity-document">
+          <button type="button" className="activity-icon activity-reverse" disabled={busy} title="Сохранить и выйти"
+            aria-label="Сохранить и выйти" onClick={() => run(async () => {
+              if (state === 'saved' || (await save())) onExit()
+            })}><Icon name="arrow" /></button>
+          <div>
+            <span className="activity-format">{names[doc.type]}</span>
+            <input aria-label="Название" placeholder="Название материала" value={doc.title} disabled={busy || preview}
+              onChange={event => change({ ...doc, title: event.target.value })} />
+          </div>
         </div>
-        {message && <p role="status">{message}</p>}
-      </div>
-      {preview ? (
-        <Player doc={doc} />
-      ) : (
-        <fieldset disabled={busy}>
-          <section className="panel">
-            <div className="act-row">
-              <label>
-                Название
-                <input value={doc.title} onChange={(e) => change({ ...doc, title: e.target.value })} />
-              </label>
-              <label>
-                Предмет
-                <input value={doc.subject} onChange={(e) => change({ ...doc, subject: e.target.value })} />
-              </label>
+        <span className="activity-save-state" data-state={state} role="status"><Icon name="cloud" />
+          {{ saved: 'Сохранено', saving: 'Сохраняем…', dirty: 'Есть изменения', error: 'Ошибка сохранения' }[state]}
+        </span>
+        <div className="activity-toolbar-actions">
+          {!preview && <>
+            <div className="activity-history">
+              <button type="button" className="activity-icon" title="Отменить" aria-label="Отменить"
+                disabled={busy || !history.canUndo} onClick={() => { dirty(); history.undo() }}>
+                <Icon name="arrow" className="activity-reverse" />
+              </button>
+              <button type="button" className="activity-icon" title="Вернуть" aria-label="Вернуть"
+                disabled={busy || !history.canRedo} onClick={() => { dirty(); history.redo() }}>
+                <Icon name="arrow" />
+              </button>
             </div>
-            {doc.type === 'quiz' && (
-              <label>
-                <input type="checkbox" role="switch" checked={doc.allowSkip === true}
-                  onChange={e => change({ ...doc, allowSkip: e.target.checked })} /> Разрешить пропуск вопросов
-              </label>
-            )}
-            {doc.type === 'interactive' && <div className="act-row">
+            <button type="button" disabled={busy || state === 'saving'} onClick={() => void save()}>
+              <Icon name="save" /> Сохранить
+            </button>
+          </>}
+          <button type="button" disabled={busy || (!preview && !!issue)} onClick={() => setPreview(!preview)}>
+            <Icon name="eye" /> {preview ? 'К редактору' : 'Предпросмотр'}
+          </button>
+          <button type="button" disabled={busy || !doc.items.length || (includeKey && !!issue)}
+            onClick={() => run(() => printWorksheet({ format: 'A4', orientation: 'portrait' }, doc.title,
+              <ActivityPaper doc={doc} includeKey={includeKey} />, names[doc.type]))}>
+            <Icon name="pdf" /> PDF
+          </button>
+          {!preview && <button type="button" className="accent" disabled={busy}
+            onClick={() => setPublicationOpen(true)}>Публикация</button>}
+        </div>
+      </header>
+      {((message && !publicationOpen) || issue) && <div className="activity-notices">
+        {message && !publicationOpen && <p role="status">{message}</p>}
+        {issue && <p role="alert"><Icon name="alert" /> {issue}</p>}
+      </div>}
+      {preview ? <div className="activity-preview"><Player doc={doc} /></div> : (
+        <fieldset className="activity-layout" disabled={busy}>
+          <aside className="activity-sidebar">
+            {doc.type === 'interactive' && <section className="activity-mode">
+              <h2>Прохождение</h2>
               <label>Режим прохождения
-                <select value={doc.mode ?? 'learning'} onChange={e => change({
-                  ...doc, mode: e.target.value === 'challenge' ? 'challenge' : 'learning',
+                <select value={doc.mode ?? 'learning'} onChange={event => change({
+                  ...doc, mode: event.target.value === 'challenge' ? 'challenge' : 'learning',
                   minutes: doc.minutes && Number.isInteger(doc.minutes) && doc.minutes >= 1 && doc.minutes <= 120 ? doc.minutes : 5,
                 })}>
                   <option value="learning">Обучение</option>
                   <option value="challenge">Испытание</option>
                 </select>
               </label>
-              {doc.mode === 'challenge' ? <label>Время на весь тренажёр (1–120 минут)
+              {doc.mode === 'challenge' ? <label>Время, мин (1–120)
                 <input type="number" min={1} max={120} value={(doc.minutes ?? 5) || ''}
-                  onChange={e => change({ ...doc, minutes: Number(e.target.value) })} />
-              </label> : <small>Без ограничений по времени и попыткам, с подсказками.</small>}
-            </div>}
-            {issue && <p role="alert">{issue}</p>}
-            <div className="act-row">
-              <button className="accent" disabled={!!issue} onClick={() => run(() => manage('publish'))}>
-                {link ? 'Обновить публикацию' : 'Опубликовать по ссылке'}
-              </button>
-              {link && (
-                <>
-                  <button
-                    onClick={() =>
-                      run(async () => {
-                        await navigator.clipboard.writeText(url.href)
-                        setMessage('Ссылка скопирована.')
-                      })
-                    }
-                  >
-                    Скопировать ссылку
-                  </button>
-                  <a href={url.href} target="_blank" rel="noreferrer">
-                    Открыть как ученик ↗
-                  </a>
-                  <button onClick={() => run(() => manage('revoke'))}>Отозвать доступ</button>
-                </>
-              )}
-            </div>
-            {link && (
-              <input
-                aria-label="Ссылка на публикацию"
-                readOnly
-                value={url.href}
-                onFocus={(e) => e.target.select()}
-              />
-            )}
-            <small>
-              Ученикам доступна только последняя опубликованная версия. Изменения сохраняются в черновике.
-            </small>
-          </section>
-          {doc.items.map((q, i) => (
-            <section className="panel" key={q.id}>
-              <div className="act-row">
-                <strong>
-                  {doc.type === 'cards' ? 'Карточка' : 'Задание'} {i + 1}
-                </strong>
-                <button aria-label="Выше" disabled={!i} onClick={() => move(i, -1)}>
-                  ↑
-                </button>
-                <button aria-label="Ниже" disabled={i === doc.items.length - 1} onClick={() => move(i, 1)}>
-                  ↓
-                </button>
-                <button
-                  onClick={() =>
-                    list([
-                      ...doc.items.slice(0, i + 1),
-                      { ...q, id: crypto.randomUUID() },
-                      ...doc.items.slice(i + 1),
-                    ])
-                  }
-                >
-                  Дублировать
-                </button>
-                <button onClick={() => list(doc.items.filter((x) => x !== q))}>Удалить</button>
+                  onChange={event => change({ ...doc, minutes: Number(event.target.value) })} />
+              </label> : <small>С подсказками и повторными попытками.</small>}
+            </section>}
+            <nav aria-label={trainer ? 'Маршрут тренажёра' : 'Список элементов'}>
+              <div className="activity-sidebar-title">
+                <h2>{trainer ? 'Маршрут' : doc.type === 'quiz' ? 'Вопросы' : 'Карточки'}</h2>
+                <span>{doc.items.length}</span>
               </div>
-              {'back' in q ? (
-                <div className="sides">
-                  {(['front', 'back'] as const).map((side) => (
-                    <Field
-                      key={side}
-                      label={side === 'front' ? 'Лицевая сторона' : 'Обратная сторона'}
-                      value={q[side]}
-                      change={(value) => list(doc.items.map((x) => (x === q ? { ...q, [side]: value } : x)))}
-                    />
-                  ))}
+              <button type="button" className="accent activity-add" onClick={add}><Icon name="plus" /> {addLabel}</button>
+              <ol className="activity-item-list">
+                {doc.items.map((item, index) => {
+                  const active = selected === item
+                  const title = activityText(item.front) || itemName + ' ' + (index + 1)
+                  return <li key={item.id}>
+                    <button type="button" aria-current={active ? 'step' : undefined}
+                      title={title} onClick={() => setSelectedId(item.id)}>
+                      <span className="activity-item-number">{index + 1}</span>
+                      <span className="activity-item-title">
+                        <strong>{title}</strong>
+                        {'kind' in item && <span>{allKinds[item.kind]}</span>}
+                      </span>
+                    </button>
+                  </li>
+                })}
+              </ol>
+            </nav>
+          </aside>
+
+          <section className="activity-workspace" aria-label="Рабочая область" ref={workspace}>
+            {selected ? <div className="activity-sheet" key={selected.id}>
+              <header className="activity-sheet-header">
+                <div>
+                  <span className="activity-format">{trainer ? 'Шаг ' + (selectedIndex + 1) + ' из ' + doc.items.length :
+                    selectedTask ? allKinds[selectedTask.kind] : names[doc.type]}</span>
+                  <h1>{itemName} {selectedIndex + 1}</h1>
                 </div>
-              ) : (
-                <QuestionFields trainer={doc.type === 'interactive'} q={q} change={(next) => list(doc.items.map((x) => (x === q ? next : x)))} />
-              )}
+                <div className="activity-item-actions" aria-label="Действия с выбранным элементом">
+                  <button type="button" className="activity-icon" aria-label="Выше" title="Переместить выше"
+                    disabled={!selectedIndex} onClick={() => move(selectedIndex, -1)}><Icon name="chevron" className="activity-up" /></button>
+                  <button type="button" className="activity-icon" aria-label="Ниже" title="Переместить ниже"
+                    disabled={selectedIndex === doc.items.length - 1}
+                    onClick={() => move(selectedIndex, 1)}><Icon name="chevron" className="activity-down" /></button>
+                  <button type="button" className="activity-icon" aria-label="Дублировать" title="Дублировать"
+                    onClick={() => duplicate(selected, selectedIndex)}><Icon name="copy" /></button>
+                  <button type="button" className="activity-icon" aria-label="Удалить" title="Удалить"
+                    onClick={() => remove(selected, selectedIndex)}><Icon name="trash" /></button>
+                </div>
+              </header>
+              {selectedTask && <TaskContent q={selectedTask} patch={patchTask} />}
+              {'back' in selected && <div className="sides">
+                {(['front', 'back'] as const).map(side => <Field key={side}
+                  label={side === 'front' ? 'Лицевая сторона' : 'Обратная сторона'} value={selected[side]}
+                  change={value => list(doc.items.map(item => item === selected ? { ...selected, [side]: value } : item))} />)}
+              </div>}
+            </div> : <div className="activity-sheet activity-empty">
+              <h1>{addLabel}</h1>
+            </div>}
+          </section>
+
+          <aside className="activity-inspector" aria-label="Настройки" ref={inspector}>
+            {selectedTask && <section key={selectedTask.id}>
+              <h2>{trainer ? 'Настройки задания' : 'Настройки вопроса'}</h2>
+              <TaskSettings q={selectedTask} patch={patchTask} trainer={trainer} />
+            </section>}
+            <section className="activity-material-settings">
+              <h2>{trainer ? 'Тренажёр' : doc.type === 'quiz' ? 'Тест целиком' : 'Материал'}</h2>
+              <label>Предмет
+                <input value={doc.subject} onChange={event => change({ ...doc, subject: event.target.value })} />
+              </label>
+              {doc.type === 'quiz' && <>
+                <label className="activity-toggle">
+                  <input type="checkbox" role="switch" checked={doc.allowSkip === true}
+                    onChange={event => change({ ...doc, allowSkip: event.target.checked })} />
+                  Разрешить пропуск вопросов
+                </label>
+                <label className="activity-toggle">
+                  <input type="checkbox" checked={includeKey}
+                    onChange={event => setIncludeKey(event.target.checked)} />
+                  Лист с правильными ответами в PDF
+                </label>
+              </>}
             </section>
-          ))}
-          <button
-            className="accent"
-            onClick={() => list([...doc.items, doc.type === 'cards' ? card() : task()])}
-          >
-            + Добавить {doc.type === 'cards' ? 'карточку' : 'задание'}
-          </button>
+          </aside>
         </fieldset>
       )}
+      {publicationOpen && <Modal className="activity-publication" titleId="activity-publication-title"
+        closeLabel="Закрыть публикацию" dismissible={!busy} onClose={() => setPublicationOpen(false)}>
+        <h2 id="activity-publication-title">Публикация по ссылке</h2>
+        <p>Ученикам доступна последняя опубликованная версия. Изменения сохраняются в черновике.</p>
+        {issue && <p role="alert">{issue}</p>}
+        {message && <p role="status">{message}</p>}
+        <button type="button" className="accent" disabled={busy || !!issue} onClick={() => run(() => manage('publish'))}>
+          {link ? 'Обновить публикацию' : 'Опубликовать по ссылке'}
+        </button>
+        {link && <>
+          <label>Ссылка на публикацию
+            <input readOnly value={url.href} onFocus={event => event.target.select()} />
+          </label>
+          <div className="act-row">
+            <button type="button" disabled={busy} onClick={() => run(async () => {
+              await navigator.clipboard.writeText(url.href)
+              setMessage('Ссылка скопирована.')
+            })}>Скопировать ссылку</button>
+            <a href={url.href} target="_blank" rel="noreferrer">Открыть как ученик ↗</a>
+            <button type="button" disabled={busy} onClick={() => run(() => manage('revoke'))}>Отозвать доступ</button>
+          </div>
+        </>}
+      </Modal>}
     </main>
   )
 }
