@@ -5,6 +5,8 @@ import { loadStickerCatalog, type StickerAsset } from '../materials/stickers'
 import { resolveWorksheetTheme, worksheetThemeCssVariables } from '../materials/themes'
 import { PreviewCanvas } from './EditorScreen'
 import { ActivityPaper } from './Player'
+import { CardSetGrid } from './CardSetEditor'
+import { isCardSet } from '../materials/cards'
 
 export type PreviewTarget = { template: Material } | { publication: Publication }
 
@@ -63,6 +65,6 @@ export function LibraryPreview({ target, onClose, onCopy }: {
     </> : <p role="status">Загружаем публикацию…</p> : doc.type === 'worksheet'
       ? <PreviewCanvas material={doc} stickers={stickers}
           worksheetStyle={worksheetThemeCssVariables(resolveWorksheetTheme(doc.theme, doc.themeOverrides)) as CSSProperties}/>
-      : <ActivityPaper doc={doc}/>}
+      : doc.type === 'cards' && isCardSet(doc) ? <CardSetGrid doc={doc}/> : <ActivityPaper doc={doc}/>}
   </dialog>
 }

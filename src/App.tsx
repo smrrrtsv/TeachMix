@@ -1,4 +1,5 @@
 import { ActivityEditor } from './components/ActivityEditor'
+import { CardSetEditor } from './components/CardSetEditor'
 import { Student } from './components/Player'
 import { createActivity } from './materials/activity'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -192,7 +193,7 @@ function Workspace({ user }: { user: User }) {
     return write
   }
   const openMaterial = (material: Material) => { returnSection.current = activeSection; setCurrentMaterial(material); setMode('editor') }
-  const exitEditor = () => { setMode('app'); navigate(returnSection.current); setCurrentMaterial(null) }
+  const exitEditor = (section = returnSection.current) => { setMode('app'); navigate(section); setCurrentMaterial(null) }
   const openSearchTarget = (target: SearchTarget) => {
     if (target.group === 'publication') setPreview({ publication: target.publication })
     else if (target.group === 'template') setPreview({ template: target.doc })
@@ -206,9 +207,13 @@ function Workspace({ user }: { user: User }) {
     else sessionStorage.removeItem('editor:'+owner)
   }, [currentMaterial,owner,loading,storageError])
 
-  if (mode === 'editor' && currentMaterial) return currentMaterial.type !== 'worksheet'
-    ? <ActivityEditor initial={currentMaterial} onPersist={persistMaterial} onExit={exitEditor}/>
-    : <EditorScreen key={currentMaterial.id} initialMaterial={currentMaterial} onPersist={persistMaterial} onExit={exitEditor}/>
+  if (mode === 'editor' && currentMaterial) {
+    if (currentMaterial.type === 'cards') return <CardSetEditor key={currentMaterial.id}
+      initial={currentMaterial} onPersist={persistMaterial} onExit={exitEditor} onLibrary={() => exitEditor('library')}/>
+    if (currentMaterial.type === 'worksheet') return <EditorScreen key={currentMaterial.id}
+      initialMaterial={currentMaterial} onPersist={persistMaterial} onExit={exitEditor}/>
+    return <ActivityEditor initial={currentMaterial} onPersist={persistMaterial} onExit={exitEditor}/>
+  }
 
   return (
     <div className="app-shell">

@@ -14,10 +14,10 @@ import {
   task,
   validate,
   type Activity,
-  type Card,
   type Rich,
   type Task,
 } from '../materials/activity'
+import type { LegacyCard } from '../materials/cards'
 import { printWorksheet } from '../pdf/printWorksheet'
 import { TextWithFormulas } from './Formula'
 import { ActivityPaper, Player } from './Player'
@@ -229,12 +229,12 @@ export function ActivityEditor({ initial, onPersist, onExit }: Props) {
     const typing = field?.matches('textarea,input:not([type=radio]):not([type=checkbox]),math-field')
     history.update(() => next, typing ? group.current : null)
   }
-  function list(items: (Card | Task)[]) {
+  function list(items: (LegacyCard | Task)[]) {
     // Structural edits always preserve the format of this document.
     change({ ...doc, items } as Activity)
   }
   function move(i: number, by: number) {
-    const items: (Card | Task)[] = doc.items.slice()
+    const items: (LegacyCard | Task)[] = doc.items.slice()
     const item = items[i]
     items.splice(i, 1)
     items.splice(i + by, 0, item)

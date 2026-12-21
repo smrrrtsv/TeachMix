@@ -1,6 +1,6 @@
 import type { MaterialMeta, WorksheetMaterial } from './types'
+import { createCardSet, isCardSet, sideNames, type CardSet, type LegacyCard, type LegacyCardSet } from './cards'
 export type Rich = { content: string; formulas?: Record<string, string> }
-export type Card = { id: string; front: Rich; back: Rich }
 export type Answer = string | number[]
 export type Entry = Rich & { id: string }
 export type PracticeAnswer = Answer | string[]
@@ -24,17 +24,16 @@ export type Key = { correct: Answer; explanation: string }
 // Category IDs or newline-separated alternatives, indexed by stable row ID.
 export type Task = Question & Key & { solutions?: Record<string, string> }
 type Questions<T> = { items: T[] } & ({ type: 'quiz'; allowSkip?: boolean } | { type: 'interactive'; mode?: 'learning' | 'challenge'; minutes?: number })
-export type Activity = MaterialMeta &
-  ({ type: 'cards'; items: Card[] } | Questions<Task>)
-export type Material = WorksheetMaterial | Activity
+export type Activity = LegacyCardSet | (MaterialMeta & Questions<Task>)
+export type Material = WorksheetMaterial | Activity | CardSet
 export type Published = { title: string } & (
-  { type: 'cards'; items: Card[] } | Questions<Question>
+  { type: 'cards'; items: LegacyCard[] } | Questions<Question>
 )
 export const names = { worksheet: 'Рабочий лист', cards: 'Карточки', quiz: 'Тест', interactive: 'Тренажёр' }
 export const kinds = { single: 'Один ответ', multiple: 'Несколько ответов', short: 'Краткий ответ' }
 export const allKinds = { ...kinds, ...trainerKinds }
 export const blank = () => ({ content: '' })
-export const card = (): Card => ({ id: crypto.randomUUID(), front: blank(), back: blank() })
+export const card = (): LegacyCard => ({ id: crypto.randomUUID(), front: blank(), back: blank() })
 export const task = (): Task => ({
   id: crypto.randomUUID(),
   front: blank(),
@@ -44,7 +43,7 @@ export const task = (): Task => ({
   explanation: '',
   options: [blank(), blank()],
 })
-export function createActivity(type: Activity['type']): Activity {
+export function createActivity(type: Activity['type']): Activity | CardSet {
   const now = new Date().toISOString()
   const meta = {
     id: crypto.randomUUID(),
@@ -56,7 +55,7 @@ export function createActivity(type: Activity['type']): Activity {
     createdAt: now,
     updatedAt: now,
   }
-  return type === 'cards' ? { ...meta, type, items: [card()] } : { ...meta, type, items: [task()] }
+  return type === 'cards' ? createCardSet(meta) : { ...meta, type, items: [task()] }
 }
 export function normalize(value: string) {
   return value.trim().replace(/\s+/g, ' ').toLowerCase()
@@ -139,9 +138,14 @@ function validateTrainer(q: Task) {
   return ''
 }
 
-export function validate(doc: Activity) {
+export function validate(doc: Activity | CardSet) {
   if (!doc.title.trim()) return 'Введите название.'
   if (!doc.items.length) return 'Добавьте хотя бы один элемент.'
+  if (doc.type === 'cards' && isCardSet(doc)) {
+    const incomplete = doc.items.findIndex(item =>
+      sideNames.some(name => !item[name].blocks.some(valid)))
+    return incomplete < 0 ? '' : '№ ' + (incomplete + 1) + '. Заполните обе стороны карточки.'
+  }
   if (doc.type === 'interactive') {
     if (doc.mode !== undefined && doc.mode !== 'challenge' && doc.mode !== 'learning')
       return 'Выберите режим прохождения.'
