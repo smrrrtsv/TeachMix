@@ -8,6 +8,7 @@ import { CreateWizard } from './components/CreateWizard'
 import { EditorScreen } from './components/EditorScreen'
 import { FormatPicker } from './components/FormatPicker'
 import { HomePage } from './components/HomePage'
+import { LandingPage } from './components/LandingPage'
 import { GlobalSearch } from './components/GlobalSearch'
 import { LibraryPreview, type PreviewTarget } from './components/LibraryPreview'
 import { MaterialsPage } from './components/MaterialsPage'
@@ -34,16 +35,27 @@ type WorkspaceMode = 'app' | 'wizard' | 'editor'
 
 function App() {
   const [user, setUser] = useState<User | null>()
+  const path = location.pathname.replace(/\/+$/, '') || '/'
+  const token = new URLSearchParams(location.search).get('activity')
+  const isAuthPage = path === '/login' || path === '/register'
+  const redirect = supabase && token === null && path !== '/' && user !== undefined
+    ? isAuthPage && user ? '/studio' : !isAuthPage && !user ? '/login' : null
+    : null
+
   useEffect(() => {
     if (!supabase) return
     const { data } = supabase.auth.onAuthStateChange((_event, session) => setUser(session?.user ?? null))
     return () => data.subscription.unsubscribe()
   }, [])
+  useEffect(() => {
+    if (redirect) location.replace(redirect)
+  }, [redirect])
+
+  if (token === null && path === '/') return <LandingPage signedIn={Boolean(user)}/>
   if (!supabase) return <main className="account-shell">Проверьте URL и публичный ключ Supabase в .env.local и перезапустите приложение.</main>
-  const token = new URLSearchParams(location.search).get('activity')
   if (token !== null) return <Student token={token}/>
-  if (user === undefined) return <main className="account-shell" role="status"><span className="loading-state">Проверяем вход…</span></main>
-  return user ? <Workspace key={user.id} user={user}/> : <Login/>
+  if (user === undefined || redirect) return <main className="account-shell" role="status"><span className="loading-state">Проверяем вход…</span></main>
+  return user ? <Workspace key={user.id} user={user}/> : <Login signup={path === '/register'}/>
 }
 
 function Workspace({ user }: { user: User }) {

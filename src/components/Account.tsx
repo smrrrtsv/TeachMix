@@ -13,8 +13,7 @@ const messages: Record<string, string> = {
   email_address_invalid: 'Проверьте адрес электронной почты.',
 }
 
-export function Login() {
-  const [signup, setSignup] = useState(false)
+export function Login({ signup }: { signup: boolean }) {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [pending, setPending] = useState(false)
@@ -35,11 +34,11 @@ export function Login() {
   }
 
   return <main className="account-shell"><section className="account-card">
-    <span className="brand-name">Teach<span>Mix</span></span>
+    <a className="brand-name account-brand" href="/" aria-label="TeachMix — главная">Teach<span>Mix</span></a>
     {pending ? <>
       <h1>Проверьте почту</h1>
       <p>Для нового аккаунта подтвердите адрес по ссылке из письма, затем войдите.</p>
-      <button className="primary-button" onClick={() => { setPending(false); setSignup(false) }}>Ко входу</button>
+      <a className="primary-button" href="/login">Ко входу</a>
     </> : <>
       <h1>{signup ? 'Регистрация' : 'Вход в студию'}</h1>
       <form onSubmit={submit}>
@@ -48,7 +47,7 @@ export function Login() {
         {message && <p role="alert">{message}</p>}
         <button className="primary-button" aria-busy={busy} disabled={busy}>{busy ? 'Подождите…' : signup ? 'Зарегистрироваться' : 'Войти'}</button>
       </form>
-      <button className="account-link" disabled={busy} onClick={() => { setSignup(!signup); setMessage('') }}>{signup ? 'Уже есть аккаунт? Войти' : 'Создать аккаунт'}</button>
+      <a className="account-link" href={signup ? '/login' : '/register'}>{signup ? 'Уже есть аккаунт? Войти' : 'Создать аккаунт'}</a>
     </>}
   </section></main>
 }

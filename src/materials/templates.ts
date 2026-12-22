@@ -1,4 +1,5 @@
 import { card, createActivity, entry, task, type Material, type Task } from './activity'
+import { openCardSet } from './cards'
 import { createBlock, createId, type MaterialBlock, type WorksheetMaterial, type WorksheetThemeId } from './types'
 
 const rich = (content: string) => ({ content })
@@ -23,10 +24,12 @@ function sheet(
 }
 
 function deck(title: string, subject: string, topic: string, pairs: [string, string][]): Material {
-  return {
-    ...createActivity('cards'), type: 'cards', title, subject, topic,
+  const now = new Date().toISOString()
+  return openCardSet({
+    id: createId(), title, subject, topic, audience: '', type: 'cards', schemaVersion: 1,
+    createdAt: now, updatedAt: now,
     items: pairs.map(([a, b]) => ({ ...card(), front: rich(a), back: rich(b) })),
-  }
+  })
 }
 
 function choice(kind: 'single' | 'multiple', prompt: string, options: string[], correct: number[], points: number, explanation: string): Task {

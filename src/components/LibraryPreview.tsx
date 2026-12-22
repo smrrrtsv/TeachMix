@@ -13,7 +13,7 @@ export type PreviewTarget = { template: Material } | { publication: Publication 
 export function LibraryPreview({ target, onClose, onCopy }: {
   target: PreviewTarget
   onClose: () => void
-  onCopy: () => Promise<void>
+  onCopy?: () => Promise<void>
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [snapshot, setSnapshot] = useState<Material>()
@@ -45,6 +45,7 @@ export function LibraryPreview({ target, onClose, onCopy }: {
     return () => controller.abort()
   }, [doc])
   async function copy() {
+    if (!onCopy) return
     setError('')
     setBusy(true)
     try { await onCopy() }
@@ -56,7 +57,7 @@ export function LibraryPreview({ target, onClose, onCopy }: {
     onCancel={e => { e.preventDefault(); if (!busy) onClose() }}>
     <header>
       <button className="secondary-button" disabled={busy} onClick={onClose}>Закрыть</button>
-      <button className="primary-button" disabled={!doc || busy} onClick={() => void copy()}>{template ? 'Использовать' : 'Создать копию'}</button>
+      {onCopy && <button className="primary-button" disabled={!doc || busy} onClick={() => void copy()}>{template ? 'Использовать' : 'Создать копию'}</button>}
     </header>
     {(error || warning) && <p role="alert">{error || warning}</p>}
     {!doc ? readError ? <>
