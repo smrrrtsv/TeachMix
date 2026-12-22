@@ -7,8 +7,13 @@ import './printWorksheet.css'
 export function fitFormulas(container: HTMLElement, availableHeight: number) {
   for (const formula of container.querySelectorAll<HTMLElement>('.formula-view')) {
     const width = formula.closest('p, h2, div, article')!.clientWidth
-    const scale = Math.min(1, (width - 2) / formula.offsetWidth, (availableHeight - 80) / formula.offsetHeight)
-    if (scale > 0) formula.style.zoom = String(scale)
+    const naturalWidth = formula.offsetWidth
+    const naturalHeight = formula.offsetHeight
+    const scale = Math.min(1, (width - 2) / naturalWidth, (availableHeight - 80) / naturalHeight)
+    const previousScale = Number(formula.style.zoom || 1)
+    const sizeChange = Math.abs(scale - previousScale) * Math.max(naturalWidth, naturalHeight)
+    // Zoom can change rounded layout measurements by a fraction of a rendered pixel.
+    if (scale > 0 && scale !== previousScale && (scale === 1 || sizeChange > 1)) formula.style.zoom = String(scale)
   }
 }
 

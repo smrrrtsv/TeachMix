@@ -18,8 +18,10 @@ type Props = {
 export function Paper({ material, style, children, decorations, pageNumber, onClear, editorZoom, onScale }: Props) {
   const viewport = useRef<HTMLDivElement>(null)
   const flow = useRef<HTMLDivElement>(null)
+  const refresh = useRef<(zoom: Props['editorZoom'], reportScale: Props['onScale']) => void>(null)
   const [count, setCount] = useState(1)
   const landscape = material.page.orientation === 'landscape'
+  const isEditor = editorZoom !== undefined
   const meta = [material.subject, material.topic, material.audience].filter(Boolean).join(' · ')
   const paperStyle = {
     ...style,
@@ -35,12 +37,22 @@ export function Paper({ material, style, children, decorations, pageNumber, onCl
     const decorationsBox = paper.querySelector<HTMLElement>('.paper-decorations')!
     const frame = paper.querySelector<HTMLElement>('.paper-frame')!
     const vertical = CSS.supports('column-wrap: wrap')
-    const stage = editorZoom === undefined ? null : host.parentElement
-    const stageStyle = stage && getComputedStyle(stage)
-    let stageWidth = stage && stageStyle
-      ? stage.clientWidth - parseFloat(stageStyle.paddingLeft) - parseFloat(stageStyle.paddingRight) - 0.5
-      : 0
+    const stage = isEditor ? host.parentElement : null
+    const widthSource = stage ?? host
+    let availableWidth = -1
+    let zoom: Props['editorZoom']
+    let reportScale: Props['onScale']
+    let reportedPercent: number | undefined
+    let lastScale: number | undefined
+    let lastPageCount: number | undefined
+
+    function measureWidth() {
+      const { paddingLeft, paddingRight } = getComputedStyle(widthSource)
+      return Math.max(0, Math.floor(widthSource.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight)))
+    }
+
     function layout() {
+      availableWidth = measureWidth()
       const size = getComputedStyle(frame)
       const width = parseFloat(size.width)
       const height = parseFloat(size.height)
@@ -50,44 +62,90 @@ export function Paper({ material, style, children, decorations, pageNumber, onCl
         : Math.round((body.scrollWidth + gap) / (width + gutter))
       const pageCount = Math.max(1, pages)
       const paperWidth = vertical ? width : pageCount * (width + gutter) - gutter
-      const fitScale = stage ? Math.max(0, stageWidth) / paperWidth : Math.min(1, host.clientWidth / width)
-      const scale = typeof editorZoom === 'number' ? editorZoom / 100 : fitScale
-      setCount(pageCount)
-      paper.style.transform = `scale(${scale})`
-      if (stage) {
-        host.style.width = (editorZoom === 'fit' ? Math.floor(stageWidth) : Math.ceil(paperWidth * scale)) + 'px'
-        if (editorZoom === 'fit') onScale?.(Math.round(scale * 100))
+      const fitScale = availableWidth / width
+      const scale = typeof zoom === 'number' ? zoom / 100 : stage ? fitScale : Math.min(1, fitScale)
+      if (pageCount !== lastPageCount) {
+        lastPageCount = pageCount
+        setCount(pageCount)
       }
-      host.style.height = Math.ceil((vertical ? pageCount * (height + gutter) - gutter : height) * scale) + 'px'
+      if (scale !== lastScale) {
+        lastScale = scale
+        paper.style.transform = `scale(${scale})`
+      }
+      if (stage) {
+        const hostWidth = (zoom === 'fit' && (vertical || pageCount === 1)
+          ? availableWidth : Math.ceil(paperWidth * scale)) + 'px'
+        if (host.style.width !== hostWidth) host.style.width = hostWidth
+        // Keep the first sheet centered independently of horizontal continuation pages.
+        if (!vertical) {
+          const margin = Math.max(0, (availableWidth - Math.ceil(width * scale)) / 2) + 'px'
+          if (host.style.marginInlineStart !== margin) host.style.marginInlineStart = margin
+        }
+        const percent = Math.round(scale * 100)
+        if (zoom === 'fit' && percent !== reportedPercent) {
+          reportedPercent = percent
+          reportScale?.(percent)
+        }
+      }
+      const hostHeight = Math.ceil((vertical ? pageCount * (height + gutter) - gutter : height) * scale) + 'px'
+      if (host.style.height !== hostHeight) host.style.height = hostHeight
     }
     function fitMath() {
       fitFormulas(body, decorationsBox.clientHeight)
       layout()
     }
-    fitMath()
-    // layout writes the observed viewport height. Defer that write until the next frame.
     let pendingFrame = 0
-    const observer = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        if (entry.target === stage) stageWidth = Math.floor(entry.contentRect.width)
+    function scheduleLayout() {
+      if (pendingFrame) return
+      pendingFrame = requestAnimationFrame(() => {
+        pendingFrame = 0
+        layout()
+      })
+    }
+    const observer = new ResizeObserver(entries => {
+      // The stage and preview viewport only contribute their width to layout.
+      if (entries.some(entry => entry.target !== widthSource) || measureWidth() !== availableWidth) scheduleLayout()
+    })
+    observer.observe(widthSource)
+    observer.observe(body)
+    const observedChildren = new Set<Element>()
+    refresh.current = (nextZoom, nextReportScale) => {
+      if (nextZoom !== zoom || nextReportScale !== reportScale) reportedPercent = undefined
+      zoom = nextZoom
+      reportScale = nextReportScale
+      // Horizontal columns keep a fixed height even as blocks grow or shrink.
+      if (!vertical) {
+        for (const child of observedChildren) {
+          if (child.parentElement === body) continue
+          observer.unobserve(child)
+          observedChildren.delete(child)
+        }
+        for (const child of body.children) {
+          if (observedChildren.has(child)) continue
+          observer.observe(child)
+          observedChildren.add(child)
+        }
       }
       cancelAnimationFrame(pendingFrame)
-      pendingFrame = requestAnimationFrame(layout)
-    })
-    observer.observe(stage ?? host)
-    observer.observe(body)
-    if (!vertical) for (const child of body.children) observer.observe(child)
+      pendingFrame = 0
+      fitMath()
+    }
     document.fonts.addEventListener('loadingdone', fitMath)
-    body.addEventListener('load', layout, true)
+    body.addEventListener('load', scheduleLayout, true)
     return () => {
+      refresh.current = null
       observer.disconnect()
       cancelAnimationFrame(pendingFrame)
       document.fonts.removeEventListener('loadingdone', fitMath)
-      body.removeEventListener('load', layout, true)
+      body.removeEventListener('load', scheduleLayout, true)
     }
-  }, [children, landscape, editorZoom, onScale])
+  }, [isEditor])
 
-  return <div ref={viewport} className={`paper-viewport${editorZoom === undefined ? '' : ' editor-paper-viewport'}`}
+  useLayoutEffect(() => {
+    refresh.current?.(editorZoom, onScale)
+  }, [children, material.title, meta, material.typography, landscape, editorZoom, onScale])
+
+  return <div ref={viewport} className={`paper-viewport${isEditor ? ' editor-paper-viewport' : ''}`}
     onClick={onClear && (event => { if (!(event.target as Element).closest('.canvas-block')) onClear() })}>
     <article className={`worksheet-paper paged-paper ${material.page.orientation}`} style={paperStyle}
       aria-label={landscape ? 'A4, альбомная' : 'A4, книжная'}>
