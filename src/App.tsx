@@ -14,9 +14,10 @@ import { LibraryPreview, type PreviewTarget } from './components/LibraryPreview'
 import { MaterialsPage } from './components/MaterialsPage'
 import { Sidebar, type Section } from './components/Sidebar'
 import { SimplePage } from './components/SimplePage'
-import type { User } from '@supabase/supabase-js'
+import type { Session, User } from '@supabase/supabase-js'
 import { supabase } from './lib/supabase'
 import { Login, Profile } from './components/Account'
+import { ForgotPassword, ResetPassword } from './components/PasswordRecovery'
 import * as cloud from './materials/cloud'
 import { copyMaterial } from './materials/library'
 import { duplicate } from './materials/templates'
@@ -33,27 +34,60 @@ const sections = {
 
 type WorkspaceMode = 'app' | 'wizard' | 'editor'
 
+const openedRecoveryLink = new URLSearchParams(location.hash.slice(1)).get('type') === 'recovery'
+
+function authSessionId(session: Session | null) {
+  const payload = session?.access_token.split('.')[1]
+  if (!payload) return
+  try {
+    const { session_id } = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')))
+    if (typeof session_id === 'string') return session_id
+  } catch { return undefined }
+}
+
 function App() {
   const [user, setUser] = useState<User | null>()
+  const [recoverySession, setRecoverySession] = useState(false)
   const path = location.pathname.replace(/\/+$/, '') || '/'
   const token = new URLSearchParams(location.search).get('activity')
   const isAuthPage = path === '/login' || path === '/register'
-  const redirect = supabase && token === null && path !== '/' && user !== undefined
+  const resetPage = path === '/reset-password' || openedRecoveryLink
+  const forgotPage = path === '/forgot-password'
+  const redirect = supabase && token === null && path !== '/' && !resetPage && !forgotPage && user !== undefined
     ? isAuthPage && user ? '/studio' : !isAuthPage && !user ? '/login' : null
     : null
 
   useEffect(() => {
     if (!supabase) return
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => setUser(session?.user ?? null))
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if ((openedRecoveryLink || location.pathname.replace(/\/+$/, '') === '/reset-password') &&
+        !new URLSearchParams(location.search).has('activity')) {
+        const sessionId = authSessionId(session)
+        // Supabase only clears the recovery fragment after verifying its session.
+        const initializedRecovery = event === 'INITIAL_SESSION' && openedRecoveryLink && !location.hash
+        if (session && (event === 'PASSWORD_RECOVERY' || initializedRecovery)) {
+          // Keep the recovery screen on refresh, tied to this session without storing tokens.
+          history.replaceState({ ...history.state, recoverySessionId: sessionId }, '', '/reset-password')
+          setRecoverySession(true)
+        } else {
+          setRecoverySession(Boolean(sessionId && history.state?.recoverySessionId === sessionId))
+        }
+      }
+      setUser(session?.user ?? null)
+    })
     return () => data.subscription.unsubscribe()
   }, [])
   useEffect(() => {
     if (redirect) location.replace(redirect)
   }, [redirect])
 
-  if (token === null && path === '/') return <LandingPage signedIn={Boolean(user)}/>
+  if (token === null && path === '/' && !resetPage) return <LandingPage signedIn={Boolean(user)}/>
   if (!supabase) return <main className="account-shell">Проверьте URL и публичный ключ Supabase в .env.local и перезапустите приложение.</main>
   if (token !== null) return <Student token={token}/>
+  if (resetPage) {
+    return <ResetPassword status={recoverySession ? 'ready' : user === undefined ? 'loading' : 'invalid'}/>
+  }
+  if (forgotPage) return <ForgotPassword/>
   if (user === undefined || redirect) return <main className="account-shell" role="status"><span className="loading-state">Проверяем вход…</span></main>
   return user ? <Workspace key={user.id} user={user}/> : <Login signup={path === '/register'}/>
 }

@@ -1,0 +1,349 @@
+﻿.account-shell.auth-shell {
+  --auth-berry: color-mix(in srgb, var(--pink-hover) 80%, var(--navy));
+  --auth-gutter: clamp(16px, 5vw, 72px);
+  display: grid;
+  place-items: center;
+  padding-block: clamp(20px, 4vw, 52px);
+  background: var(--white);
+}
+
+.auth-layout {
+  display: grid;
+  grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr);
+  align-items: stretch;
+  gap: clamp(28px, 7vw, 106px);
+  width: min(1280px, calc(100% - var(--auth-gutter) * 2));
+}
+
+.auth-form-column {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  align-items: center;
+  justify-items: start;
+  gap: clamp(24px, 4vw, 56px);
+  min-width: 0;
+  padding-block: clamp(4px, 1.6vw, 22px);
+}
+
+.auth-form-column .brand-name {
+  font-size: clamp(28px, 3.2vw, 38px);
+}
+
+.auth-form-column .brand-name span {
+  color: var(--auth-berry);
+}
+
+.auth-card.account-card {
+  width: min(100%, 438px);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.auth-card.account-card h1 {
+  margin: 0;
+  font: 600 clamp(34px, 4.15vw, 56px)/1.04 var(--font-editorial);
+  letter-spacing: -.05em;
+  text-wrap: balance;
+}
+
+.auth-card.account-card > p {
+  max-width: 40ch;
+  margin: var(--space-3) 0 var(--space-6);
+  line-height: 1.6;
+}
+
+.auth-card form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.auth-card.account-card label,
+.auth-card form [role="alert"] {
+  margin: 0;
+}
+
+.auth-card.account-card input {
+  min-height: 50px;
+  padding-inline: var(--space-3);
+  border-color: color-mix(in srgb, var(--navy) 62%, var(--white));
+  background: var(--sky-wash);
+  font-size: 16px;
+}
+
+.auth-card.account-card input:focus-visible {
+  border-color: var(--auth-berry);
+  outline-color: var(--auth-berry);
+}
+
+.auth-shell .auth-card .primary-button {
+  width: 100%;
+  min-height: 50px;
+  margin-top: var(--space-1);
+  border-radius: 100px;
+  background: var(--auth-berry);
+  box-shadow: var(--shadow-button);
+  color: var(--white);
+}
+
+.auth-shell .auth-card .primary-button:not(:disabled):hover {
+  background: var(--navy);
+}
+
+.auth-card .primary-button svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.auth-switch {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  margin-top: var(--space-5);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--pink-wash);
+  color: var(--navy);
+  font: var(--type-body);
+}
+
+.auth-switch .account-link,
+.auth-card .auth-forgot {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-lg);
+  margin: 0;
+  padding: 0;
+  color: var(--auth-berry);
+  font: var(--type-button);
+  text-underline-offset: 4px;
+}
+
+.auth-card .auth-forgot {
+  justify-self: end;
+  min-height: 36px;
+  margin: -8px 0 0;
+}
+
+.auth-switch .account-link:hover,
+.auth-card .auth-forgot:hover {
+  color: var(--navy);
+}
+
+.auth-shell :is(a, button):focus-visible {
+  outline-color: var(--navy);
+}
+
+.auth-feature {
+  --auth-art-accent: var(--pink-soft);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  align-content: center;
+  gap: clamp(10px, 2vw, 24px);
+  min-width: 0;
+  margin: 0;
+  padding: clamp(20px, 4vw, 52px);
+  border: 1px solid transparent;
+  border-radius: 28px;
+  background: var(--navy);
+  color: var(--white);
+}
+
+.auth-feature[data-variant="register"] {
+  --auth-art-accent: var(--auth-berry);
+  border-color: var(--line-blue);
+  background: var(--sky-wash);
+  color: var(--navy);
+}
+
+.auth-feature::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: -19%;
+  right: -17%;
+  width: 71%;
+  aspect-ratio: 1;
+  border: 1px solid var(--auth-art-accent);
+  border-radius: 50%;
+  box-shadow: 0 0 0 18px currentColor, 0 0 0 19px var(--auth-art-accent);
+  opacity: .18;
+}
+
+.auth-feature figcaption {
+  font: 600 clamp(26px, 3.6vw, 48px)/1.1 var(--font-editorial);
+  letter-spacing: -.04em;
+}
+
+.auth-specimens {
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: 1.23;
+  min-height: 272px;
+}
+
+.auth-specimens::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 14% 10% 12%;
+  border-radius: 50% 50% var(--radius-lg) var(--radius-lg) / 55% 55% var(--radius-lg) var(--radius-lg);
+  background: var(--auth-berry);
+}
+
+.auth-feature[data-variant="register"] .auth-specimens::before {
+  inset: 11% 22% 12% 1%;
+  background: var(--sky);
+}
+
+.auth-editor-frame {
+  position: absolute;
+  inset: 6% auto auto 4%;
+  display: block;
+  width: 88%;
+  height: auto;
+  border: 1px solid var(--line-blue);
+  border-radius: var(--radius-md);
+  background: var(--white);
+  box-shadow: 0 12px 32px rgb(23 37 84 / 24%);
+}
+
+.auth-feature[data-variant="register"] .auth-editor-frame {
+  inset: 4% 0 auto auto;
+  width: 84%;
+}
+
+.auth-sample-sheet,
+.auth-sample-deck {
+  position: absolute;
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: clamp(9px, 1.6vw, 20px);
+  border-radius: var(--radius-md);
+  color: var(--navy);
+  overflow-wrap: anywhere;
+}
+
+.auth-sample-sheet {
+  right: 0;
+  bottom: 1%;
+  width: 51%;
+  rotate: 4deg;
+  border: 1px solid var(--line-blue);
+  background: var(--white);
+  box-shadow: 6px 6px 0 var(--sky), 8px 10px 24px rgb(23 37 84 / 25%);
+  font-size: clamp(11px, 1.4vw, 20px);
+}
+
+.auth-sample-sheet .formula-view { color: var(--auth-berry); }
+
+.auth-sample-grid {
+  height: clamp(16px, 2.4vw, 33px);
+  border: 1px solid var(--line-blue);
+  background: repeating-linear-gradient(var(--line-blue) 0 1px, transparent 1px 9px),
+    repeating-linear-gradient(90deg, var(--line-blue) 0 1px, transparent 1px 9px);
+}
+
+.auth-sample-deck {
+  left: 2%;
+  bottom: 6%;
+  width: 36%;
+  rotate: -7deg;
+  background: var(--pink-bg);
+  box-shadow: 4px 5px 0 var(--pink-soft), 7px 9px 24px rgb(23 37 84 / 20%);
+}
+
+.auth-feature[data-variant="register"] .auth-sample-deck {
+  left: 0;
+  bottom: 2%;
+  width: 43%;
+  rotate: -6deg;
+}
+
+.auth-feature[data-variant="register"] .auth-sample-sheet {
+  right: 0;
+  bottom: 6%;
+  width: 47%;
+  rotate: 6deg;
+}
+
+.auth-sample-sheet small,
+.auth-sample-deck small {
+  color: var(--auth-berry);
+  font: var(--type-label);
+}
+
+.auth-sample-sheet strong,
+.auth-sample-deck strong {
+  font: 600 clamp(16px, 2.1vw, 28px)/1.15 var(--font-editorial);
+  letter-spacing: -.02em;
+}
+
+.auth-sample-deck strong { font-size: clamp(21px, 2.8vw, 40px); }
+.auth-sample-deck > span { font: var(--type-caption); }
+
+@media (max-width: 800px) {
+  .auth-layout {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+
+  .auth-form-column,
+  .auth-feature { width: min(100%, 500px); }
+
+  .auth-card.account-card { width: 100%; }
+}
+
+@media (max-width: 440px) {
+  .auth-feature { border-radius: var(--radius-lg); }
+  .auth-specimens { min-height: 220px; }
+  .auth-sample-deck > span { font-size: 10px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .auth-card > h1,
+  .auth-card > p:not([role]),
+  .auth-card form > :is(label, button, .auth-forgot),
+  .auth-card > .auth-switch,
+  .auth-editor-frame,
+  .auth-sample-sheet,
+  .auth-sample-deck {
+    animation: auth-appear 420ms var(--ease-ui) var(--auth-delay, 0ms) backwards;
+  }
+
+  .auth-card > p:not([role]),
+  .auth-editor-frame { --auth-delay: 55ms; }
+  .auth-card form > label,
+  .auth-sample-sheet { --auth-delay: 105ms; }
+  .auth-card form > label:nth-child(2),
+  .auth-sample-deck { --auth-delay: 150ms; }
+  .auth-card form > :is(button, .auth-forgot) { --auth-delay: 190ms; }
+  .auth-card > .auth-switch { --auth-delay: 235ms; }
+  .auth-card :is(form, .auth-switch):focus-within > * { animation: none; }
+
+  .auth-feature::before { animation: auth-drift 2800ms ease-in-out; }
+  .auth-card .primary-button {
+    transition: background-color var(--duration-normal), box-shadow var(--duration-normal);
+  }
+
+  .auth-card .primary-button svg { transition: transform var(--duration-normal); }
+
+  @media (hover: hover) {
+    .auth-card .primary-button:not(:disabled):hover svg { transform: translateX(3px); }
+  }
+}
+
+@keyframes auth-appear {
+  from { opacity: 0; translate: 0 8px; }
+}
+
+@keyframes auth-drift {
+  45% { translate: -6px 6px; }
+}

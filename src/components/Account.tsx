@@ -1,6 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { client } from '../lib/supabase'
+import { Icon } from './Icon'
+import { AuthShowcase } from './AuthShowcase'
+import './Account.css'
 
 const messages: Record<string, string> = {
   invalid_credentials: 'Неверная почта или пароль.',
@@ -33,23 +36,39 @@ export function Login({ signup }: { signup: boolean }) {
     finally { setBusy(false) }
   }
 
-  return <main className="account-shell"><section className="account-card">
-    <a className="brand-name account-brand" href="/" aria-label="TeachMix — главная">Teach<span>Mix</span></a>
+  return <AuthLayout variant={signup ? 'register' : 'login'}>
     {pending ? <>
-      <h1>Проверьте почту</h1>
+      <h1 id="auth-title">Проверьте почту</h1>
       <p>Для нового аккаунта подтвердите адрес по ссылке из письма, затем войдите.</p>
-      <a className="primary-button" href="/login">Ко входу</a>
+      <a className="primary-button" href="/login">Ко входу <Icon name="arrow"/></a>
     </> : <>
-      <h1>{signup ? 'Регистрация' : 'Вход в студию'}</h1>
+      <h1 id="auth-title">{signup ? 'Создайте свой аккаунт' : 'С возвращением!'}</h1>
+      <p>{signup ? 'Создавайте и сохраняйте материалы для своих уроков в TeachMix.' : 'Рады снова видеть вас в TeachMix. Войдите, чтобы продолжить работу с материалами.'}</p>
       <form onSubmit={submit}>
         <label>Электронная почта<input name="email" type="email" autoComplete="email" required/></label>
         <label>Пароль<input key={String(signup)} name="password" type="password" autoComplete={signup ? 'new-password' : 'current-password'} minLength={signup ? 6 : undefined} required/></label>
+        {!signup && <a className="account-link auth-forgot" href="/forgot-password">Забыли пароль?</a>}
         {message && <p role="alert">{message}</p>}
-        <button className="primary-button" aria-busy={busy} disabled={busy}>{busy ? 'Подождите…' : signup ? 'Зарегистрироваться' : 'Войти'}</button>
+        <button className="primary-button" aria-busy={busy} disabled={busy}>{busy ? 'Подождите…' : signup ? 'Зарегистрироваться' : 'Войти'} <Icon name="arrow"/></button>
       </form>
-      <a className="account-link" href={signup ? '/login' : '/register'}>{signup ? 'Уже есть аккаунт? Войти' : 'Создать аккаунт'}</a>
+      <div className="auth-switch">
+        <span>{signup ? 'Уже есть аккаунт?' : 'Впервые в TeachMix?'}</span>
+        <a className="account-link" href={signup ? '/login' : '/register'}>{signup ? 'Войти' : 'Создать аккаунт'}</a>
+      </div>
     </>}
-  </section></main>
+  </AuthLayout>
+}
+
+export function AuthLayout({ children, variant = 'login' }: { children: ReactNode; variant?: 'login' | 'register' }) {
+  return <main className="account-shell auth-shell">
+    <div className="auth-layout">
+      <div className="auth-form-column">
+        <a className="brand-name account-brand" href="/" aria-label="TeachMix — главная">Teach<span>Mix</span></a>
+        <section className="account-card auth-card" aria-labelledby="auth-title">{children}</section>
+      </div>
+      <AuthShowcase variant={variant}/>
+    </div>
+  </main>
 }
 
 export function Profile({ user }: { user: User }) {
