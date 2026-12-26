@@ -4,6 +4,7 @@ import { client } from '../lib/supabase'
 import { Icon } from './Icon'
 import { AuthShowcase } from './AuthShowcase'
 import './Account.css'
+import './Profile.css'
 
 const messages: Record<string, string> = {
   invalid_credentials: 'Неверная почта или пароль.',
@@ -74,7 +75,10 @@ export function AuthLayout({ children, variant = 'login' }: { children: ReactNod
 export function Profile({ user }: { user: User }) {
   const [profile, setProfile] = useState<{ display_name: string; subject: string } | null>(null)
   const [message, setMessage] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [pendingAction, setPendingAction] = useState<'save' | 'logout' | null>(null)
+  const savedMessage = 'Профиль сохранён.'
+  const logoutError = 'Не удалось выйти. Проверьте соединение и повторите попытку.'
+  const busy = pendingAction !== null
   useEffect(() => {
     let active = true
     void client().from('profiles').select('display_name,subject').eq('id', user.id).single().then(({ data, error }) => {
@@ -88,30 +92,74 @@ export function Profile({ user }: { user: User }) {
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!profile) return
-    setBusy(true)
+    setPendingAction('save')
     const { error } = await client().from('profiles').update(profile).eq('id', user.id).select('id').single()
-    setMessage(error ? 'Не удалось сохранить профиль. Повторите попытку.' : 'Профиль сохранён.')
-    setBusy(false)
+    setMessage(error ? 'Не удалось сохранить профиль. Повторите попытку.' : savedMessage)
+    setPendingAction(null)
   }
 
   async function logout() {
-    setBusy(true)
+    setPendingAction('logout')
     try {
       const { error } = await client().auth.signOut({ scope: 'local' })
       if (error) throw error
-    } catch { setMessage('Не удалось выйти. Проверьте соединение и повторите попытку.') }
-    finally { setBusy(false) }
+    } catch { setMessage(logoutError) }
+    finally { setPendingAction(null) }
   }
 
-  return <main className="account-card">
-    <span className="section-kicker">МОЙ АККАУНТ</span>
-    <h1>Профиль</h1><p>{user.email}</p>
-    {profile ? <form onSubmit={save}>
-      <label>Имя<input disabled={busy} value={profile.display_name} maxLength={120} onChange={e => { setProfile({ ...profile, display_name: e.target.value }); setMessage('') }}/></label>
-      <label>Предмет<input disabled={busy} value={profile.subject} maxLength={120} onChange={e => { setProfile({ ...profile, subject: e.target.value }); setMessage('') }}/></label>
-      <button className="primary-button" aria-busy={busy} disabled={busy}>Сохранить</button>
-    </form> : !message && <p>Загружаем профиль…</p>}
-    <p role="status">{message}</p>
-    <button className="account-link" disabled={busy} onClick={logout}>Выйти из аккаунта</button>
+  const displayName = profile?.display_name.trim()
+  const initials = displayName?.split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join('').toLocaleUpperCase('ru-RU')
+
+  return <main className="profile-page" aria-labelledby="profile-title">
+    <header className="profile-hero">
+      <div>
+        <h1 id="profile-title">Мой профиль</h1>
+        <p>Здесь можно обновить имя и указать, какие предметы вы преподаёте.</p>
+      </div>
+      <div className="profile-identity">
+        <span className="profile-avatar" aria-hidden="true">{initials || <Icon name="leaf"/>}</span>
+        <div>
+          <strong>{displayName || 'Ваш аккаунт'}</strong>
+          <span>{user.email}</span>
+        </div>
+      </div>
+    </header>
+
+    <div className="profile-grid">
+      <section className="profile-panel" aria-labelledby="profile-details-title">
+        <h2 id="profile-details-title">Персональные данные</h2>
+        <dl className="profile-email">
+          <dt>Электронная почта для входа</dt>
+          <dd>{user.email || 'Не указана'}</dd>
+        </dl>
+        {profile ? <form className="profile-form" onSubmit={save}>
+          <div className="profile-fields">
+            <label className="field-label">Имя
+              <input autoComplete="name" disabled={busy} value={profile.display_name} maxLength={120} onChange={e => { setProfile({ ...profile, display_name: e.target.value }); setMessage('') }}/>
+            </label>
+            <label className="field-label">Предметная область
+              <input disabled={busy} value={profile.subject} maxLength={120} onChange={e => { setProfile({ ...profile, subject: e.target.value }); setMessage('') }}/>
+            </label>
+          </div>
+          <div className="profile-actions">
+            <button type="submit" className="primary-button" aria-busy={pendingAction === 'save'} disabled={busy}>
+              {pendingAction !== 'save' && <Icon name="save"/>}
+              {pendingAction === 'save' ? 'Сохраняем…' : 'Сохранить'}
+            </button>
+          </div>
+        </form> : !message && <p className="profile-loading loading-state" role="status">Загружаем профиль…</p>}
+        {message && message !== logoutError && <p className="profile-feedback" role={message === savedMessage ? 'status' : 'alert'}>{message}</p>}
+      </section>
+
+      <section className="profile-panel profile-session" aria-labelledby="profile-session-title">
+        <span className="profile-session-icon" aria-hidden="true"><Icon name="leaf"/></span>
+        <h2 id="profile-session-title">Аккаунт</h2>
+        <p>Если вы работаете на общем устройстве, завершите сеанс перед уходом.</p>
+        <button type="button" className="secondary-button" aria-busy={pendingAction === 'logout'} disabled={busy} onClick={logout}>
+          {pendingAction === 'logout' ? 'Выходим…' : 'Выйти из аккаунта'}
+        </button>
+        {message === logoutError && <p className="profile-feedback" role="alert">{message}</p>}
+      </section>
+    </div>
   </main>
 }
